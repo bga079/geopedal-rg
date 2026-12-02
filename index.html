@@ -79,15 +79,39 @@
             left: 10px;
             z-index: 1000;
             background: rgba(255, 255, 255, 0.9);
-            padding: 5px 10px;
+            padding: 5px 12px 5px 10px;
             border-radius: 4px;
             box-shadow: 0 1px 5px rgba(0,0,0,0.4);
             font-family: 'Open Sans', sans-serif;
             font-size: 11px;
             color: #333;
             backdrop-filter: blur(2px);
-            max-width: 420px;
+            max-width: 440px;
             line-height: 1.4;
+        }
+
+        /* --- EFEITO PISCANTE / BUFFER SEM CAIXA EM "COMO USAR?" --- */
+        .link-como-usar {
+            display: inline-block;
+            color: #1b4d3e;
+            text-decoration: none;
+            font-weight: bold;
+            margin-left: 24px;
+            float: right;
+            cursor: pointer;
+            text-shadow: 0 0 6px rgba(39, 174, 96, 0.45);
+            animation: piscarSuave 1.8s infinite ease-in-out;
+        }
+
+        @keyframes piscarSuave {
+            0%, 100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.35;
+                transform: scale(0.98);
+            }
         }
 
         /* --- ESTILOS DO BOTÃO 'i' E DA JANELA MODAL --- */
@@ -175,6 +199,31 @@
         }
         a.btn-gmaps-rota i {
             font-size: 14px;
+        }
+
+        /* Botão Download GPX — rotas de pedal */
+        button.btn-gpx-rota {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background-color: #27ae60;
+            color: #ffffff;
+            border: none;
+            padding: 9px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: 'Open Sans', sans-serif;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+            cursor: pointer;
+            width: 100%;
+            margin-top: 8px;
+            transition: background-color 0.15s ease;
+        }
+        button.btn-gpx-rota:hover,
+        button.btn-gpx-rota:focus {
+            background-color: #1e8449;
         }
 
         /* Aumenta o botão do controle de camadas para facilitar o toque no celular */
@@ -265,7 +314,7 @@
             </span>
             . Téc. Geo. Bruno Almeida.
             <!-- Link do Vídeo Tutorial -->
-            <a href="#" onclick="abrirVideoTutorial(); return false;" style="color: #1b4d3e; text-decoration: none; font-weight: bold; margin-left: 8px; cursor: pointer;">
+            <a href="#" onclick="abrirVideoTutorial(); return false;" class="link-como-usar">
                 Como usar? 🎥
             </a>
         </div>
@@ -500,6 +549,174 @@ Fundiária e Patrimonial, Logística, Gestão Urbana, Gestão de Resíduos Sóli
             btn.removeAttribute('onclick');
         }
 
+        /* --- FUNÇÕES PARA GERAR E BAIXAR ARQUIVO .GPX DA ROTA --- */
+        function gerarGPXString(feature, nomeRota) {
+            var tituloLimpo = String(nomeRota || 'Rota GeoPedal RG').replace(/[<>&]/g, function(c) {
+                return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c];
+            });
+
+            var gpx = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+                      '<gpx version="1.1" creator="GEOPEDAL RG" xmlns="http://www.topografix.com/GPX/1/1">\n' +
+                      '  <trk>\n' +
+                      '    <name>' + tituloLimpo + '</name>\n' +
+                      '    <trkseg>\n';
+
+            var geom = feature && feature.geometry;
+            if (geom && geom.coordinates) {
+                var linhas = [];
+                if (geom.type === 'LineString') {
+                    linhas = [geom.coordinates];
+                } else if (geom.type === 'MultiLineString') {
+                    linhas = geom.coordinates;
+                }
+
+                linhas.forEach(function(coords) {
+                    coords.forEach(function(pt) {
+                        if (Array.isArray(pt) && pt.length >= 2) {
+                            var lon = Number(pt[0]);
+                            var lat = Number(pt[1]);
+                            if (!isNaN(lat) && !isNaN(lon)) {
+                                if (pt.length >= 3 && pt[2] != null && !isNaN(Number(pt[2]))) {
+                                    gpx += '      <trkpt lat="' + lat + '" lon="' + lon + '"><ele>' + Number(pt[2]) + '</ele></trkpt>\n';
+                                } else {
+                                    gpx += '      <trkpt lat="' + lat + '" lon="' + lon + '"></trkpt>\n';
+                                }
+                            }
+                        }
+                    });
+                });
+            }
+
+            gpx += '    </trkseg>\n' +
+                   '  </trk>\n' +
+                   '</gpx>';
+            return gpx;
+        }
+
+        var ultimaFeatureClicada = null;
+        var ultimaCamadaRotaLabel = null;
+        var ultimaCamadaRotaRef = null;
+
+        function extrairTextoLimpo(htmlLabel) {
+            if (!htmlLabel) return '';
+            var temp = document.createElement('div');
+            temp.innerHTML = String(htmlLabel);
+            return (temp.textContent || temp.innerText || '').trim();
+        }
+
+        function buscarLabelNaArvorePorLayer(alvo, nos) {
+            if (!alvo || !Array.isArray(nos)) return '';
+            for (var i = 0; i < nos.length; i++) {
+                var no = nos[i];
+                if (!no) continue;
+                if (no.layer === alvo) {
+                    var txt = extrairTextoLimpo(no.label);
+                    if (txt) return txt;
+                }
+                if (no.children && no.children.length > 0) {
+                    var filhoTxt = buscarLabelNaArvorePorLayer(alvo, no.children);
+                    if (filhoTxt) return filhoTxt;
+                }
+            }
+            return '';
+        }
+
+        function obterRotuloCamadaRota(layer) {
+            if (!layer) return '';
+            var candidatos = [layer];
+            if (layer._eventParents && typeof layer._eventParents === 'object') {
+                var keys = Object.keys(layer._eventParents);
+                for (var k = 0; k < keys.length; k++) {
+                    candidatos.push(layer._eventParents[keys[k]]);
+                }
+            }
+            if (layer._parent) {
+                candidatos.push(layer._parent);
+            }
+
+            if (typeof overlaysTree !== 'undefined') {
+                for (var c = 0; c < candidatos.length; c++) {
+                    var encontrado = buscarLabelNaArvorePorLayer(candidatos[c], overlaysTree);
+                    if (encontrado) return encontrado;
+                }
+            }
+
+            for (var c2 = 0; c2 < candidatos.length; c2++) {
+                var cand = candidatos[c2];
+                for (var gKey in window) {
+                    if (/^layer_Rota/i.test(gKey) && window[gKey] === cand) {
+                        var matchRota = gKey.match(/^layer_(Rota\d+)/i);
+                        if (matchRota) {
+                            return matchRota[1].replace(/^(Rota)(\d+)$/i, '$1 $2');
+                        }
+                    }
+                }
+            }
+            return '';
+        }
+
+        function resolverNomeRotaParaGPX(feat, camadaLabel, camadaRef) {
+            var props = (feat && feat.properties) ? feat.properties : {};
+            var propCandidates = [props['Nome'], props['nome'], props['ROTA'], props['Rota'], props['Name']];
+            for (var i = 0; i < propCandidates.length; i++) {
+                var val = propCandidates[i];
+                if (val !== null && val !== undefined) {
+                    var s = String(val).trim();
+                    if (s !== '' && s.toLowerCase() !== 'null' && s.toLowerCase() !== 'undefined') {
+                        return s;
+                    }
+                }
+            }
+
+            var labelAtual = String(camadaLabel || '').trim();
+            if (!labelAtual && camadaRef) {
+                labelAtual = obterRotuloCamadaRota(camadaRef);
+            }
+            if (labelAtual) {
+                return labelAtual;
+            }
+
+            var descCandidates = [props['Descrição'], props['Descriçã'], props['descricao'], props['Descricao']];
+            for (var j = 0; j < descCandidates.length; j++) {
+                var d = descCandidates[j];
+                if (d !== null && d !== undefined) {
+                    var ds = String(d).trim();
+                    if (ds !== '' && ds.toLowerCase() !== 'null' && ds.toLowerCase() !== 'undefined') {
+                        return ds;
+                    }
+                }
+            }
+
+            return 'rota_geopedal_rg';
+        }
+
+        function baixarGPXDaFeatureAtual() {
+            var feat = ultimaFeatureClicada;
+            if (!feat || !feat.geometry) {
+                alert('Não foi possível localizar os dados desta rota para exportar o GPX.');
+                return;
+            }
+
+            var nomeRota = resolverNomeRotaParaGPX(feat, ultimaCamadaRotaLabel, ultimaCamadaRotaRef);
+            var gpxConteudo = gerarGPXString(feat, nomeRota);
+            var blob = new Blob([gpxConteudo], { type: 'application/gpx+xml;charset=utf-8' });
+            var urlBlob = URL.createObjectURL(blob);
+
+            var slugNome = String(nomeRota)
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '_')
+                .replace(/^_|_$/g, '') || 'rota_geopedal_rg';
+
+            var link = document.createElement('a');
+            link.href = urlBlob;
+            link.download = slugNome + '.gpx';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(function() { URL.revokeObjectURL(urlBlob); }, 1000);
+        }
+
         /* --- FUNÇÃO UNIFICADA PARA POPUPS DE ROTAS (linhas) --- */
         function pop_RotaGeral(feature, layer, comBotaoGoogleMaps) {
             var props = feature.properties || {};
@@ -532,13 +749,18 @@ Fundiária e Patrimonial, Logística, Gestão Urbana, Gestão de Resíduos Sóli
                 </table>' +
                 (comBotaoGoogleMaps ? '<div style="margin-top: 12px; text-align: center;">' +
                     '<a href="#" class="btn-gmaps-rota" onclick="return false;">' +
-                    '<i class="fas fa-map-marked-alt" aria-hidden="true"></i> Abrir rota no Google Maps</a></div>' : '');
+                    '<i class="fas fa-map-marked-alt" aria-hidden="true"></i> Abrir rota no Google Maps</a>' +
+                    '<button type="button" class="btn-gpx-rota" onclick="baixarGPXDaFeatureAtual();">' +
+                    '<i class="fas fa-download" aria-hidden="true"></i> Baixar trilha (.GPX)</button></div>' : '');
             
             var content = removeEmptyRowsFromPopupContent(popupContent, feature);
             if (comBotaoGoogleMaps) {
                 layer._geopedalGmaps = true;
             }
             layer.on('popupopen', function(e) {
+                ultimaFeatureClicada = feature;
+                ultimaCamadaRotaRef = layer;
+                ultimaCamadaRotaLabel = obterRotuloCamadaRota(layer);
                 if (!comBotaoGoogleMaps) {
                     addClassToPopupIfMedia(content, e.popup);
                     ajustarPopupAposImagem(e.popup);
@@ -1409,6 +1631,17 @@ Fundiária e Patrimonial, Logística, Gestão Urbana, Gestão de Resíduos Sóli
                 if (event.target.id === 'modalVideoTutorial') {
                     fecharVideoTutorial();
                 }
+            }
+        </script>
+
+        <!-- Registro do Service Worker para Uso Offline Básico -->
+        <script>
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function() {
+                    navigator.serviceWorker.register('./sw.js').catch(function(err) {
+                        console.warn('Service Worker não registado:', err);
+                    });
+                });
             }
         </script>
     </body>
