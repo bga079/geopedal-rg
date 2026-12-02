@@ -114,6 +114,87 @@
             }
         }
 
+        /* --- BOTÃO "CLIMA" NO MAPA E MODAL DE PREVISÃO --- */
+        .leaflet-bar a.leaflet-control-clima {
+            width: 30px !important;
+            min-width: 30px !important;
+            height: 30px !important;
+            min-height: 30px !important;
+            line-height: 1 !important;
+            padding: 2px 0 !important;
+            font-family: 'Open Sans', sans-serif;
+            font-size: 8px;
+            font-weight: 700;
+            color: #1b4d3e;
+            background-color: #ffffff;
+            display: inline-flex !important;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .leaflet-bar a.leaflet-control-clima .clima-icone {
+            font-size: 13px;
+            line-height: 1;
+        }
+        .leaflet-bar a.leaflet-control-clima:hover {
+            background-color: #f0f7f4;
+            color: #134d2e;
+        }
+        .clima-grid-atual {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin: 12px 0;
+        }
+        .clima-card {
+            background: #f5f9f7;
+            border: 1px solid #dcebe4;
+            border-radius: 8px;
+            padding: 9px 10px;
+        }
+        .clima-card-label {
+            font-size: 10px;
+            color: #5c7068;
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
+        .clima-card-val {
+            font-size: 15px;
+            font-weight: 700;
+            color: #1b4d3e;
+            margin-top: 2px;
+        }
+        .clima-card-sub {
+            font-size: 11px;
+            color: #4a5b54;
+            margin-top: 1px;
+        }
+        .clima-tabela {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin-top: 6px;
+        }
+        .clima-tabela th {
+            background: #1b4d3e;
+            color: #ffffff;
+            text-align: left;
+            padding: 6px 8px;
+            font-weight: 600;
+        }
+        .clima-tabela td {
+            padding: 6px 8px;
+            border-bottom: 1px solid #e6ece9;
+            color: #333;
+        }
+        .clima-tabela tr:nth-child(even) td {
+            background: #f9fbfa;
+        }
+
         /* --- ESTILOS DO BOTÃO 'i' E DA JANELA MODAL --- */
         .leaflet-bar a.leaflet-control-info {
             font-weight: bold;
@@ -238,7 +319,7 @@
             line-height: 44px !important;
         }
 
-        /* Aumenta e afasta o botão de camadas para facilitar o toque no telemóvel */
+        /* Aumenta e afasta o botão de camadas para facilitar o toque no smartfone */
         .leaflet-control-layers {
             border-radius: 10px !important;
             box-shadow: 0 4px 12px rgba(0,0,0,0.3) !important;
@@ -327,6 +408,26 @@
                 <span>0m</span>
                 <span>20m</span>
                 <span>40m</span>
+            </div>
+        </div>
+
+        <!-- Janela Modal de Previsão Meteorológica (Clima) -->
+        <div class="info-modal" id="climaModal">
+            <div class="info-modal-content">
+                <button class="info-modal-close" id="closeClimaModal">&times;</button>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding-right:24px;">
+                    <h2 style="margin:0; color:#1b4d3e; font-size:18px;">⛅ Clima para Pedalar</h2>
+                    <button id="btnAtualizarClima" type="button" style="background:#eef6f2; color:#1b4d3e; border:1px solid #c5dfd3; padding:4px 9px; border-radius:5px; cursor:pointer; font-size:11px; font-weight:bold;">↻ Atualizar</button>
+                </div>
+                <div id="climaCoordsInfo" style="font-size:11px; color:#666; margin-top:4px;">Consultando previsão para o centro do mapa...</div>
+                <div id="climaOfflineAviso" style="display:none; margin-top:8px; padding:7px 10px; background:#fff8e1; border:1px solid #ffe082; border-radius:6px; font-size:11px; color:#7a5900;"></div>
+                <div id="climaConteudo" style="margin-top:10px; font-size:12px; color:#444;">
+                    Carregando dados meteorológicos...
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:16px; border-top:1px solid #eee; padding-top:12px;">
+                    <a id="linkWindyClima" href="https://www.windy.com/-32.035/-52.098" target="_blank" rel="noopener noreferrer" style="background:#2980b9; color:#fff; text-decoration:none; padding:7px 12px; border-radius:5px; font-size:11px; font-weight:bold;">💨 Mapa de Ventos (Windy)</a>
+                    <button id="btnFecharClima" type="button" style="background:#27ae60; color:#fff; border:none; padding:7px 14px; border-radius:5px; cursor:pointer; font-size:12px; font-weight:bold;">Fechar</button>
+                </div>
             </div>
         </div>
 
@@ -517,12 +618,50 @@ Fundiária e Patrimonial, Logística, Gestão Urbana, Gestão de Resíduos Sóli
             }
         }
 
-        function urlGoogleMapsPedal(latlng) {
-            if (latlng && latlng.lat != null && latlng.lng != null) {
-                return 'https://www.google.com/maps/dir/?api=1&destination=' +
-                    latlng.lat + ',' + latlng.lng + '&travelmode=bicycling';
+        function urlGoogleMapsPedal(latlng, origemLatLng) {
+            var destino = (latlng && latlng.lat != null && latlng.lng != null)
+                ? (latlng.lat + ',' + latlng.lng)
+                : 'Centro,+Rio+Grande,+RS';
+            var url = 'https://www.google.com/maps/dir/?api=1';
+            if (origemLatLng && origemLatLng.lat != null && origemLatLng.lng != null) {
+                url += '&origin=' + encodeURIComponent(origemLatLng.lat + ',' + origemLatLng.lng);
             }
-            return 'https://www.google.com/maps/dir/?api=1&destination=Centro,+Rio+Grande,+RS&travelmode=bicycling';
+            url += '&destination=' + encodeURIComponent(destino) + '&travelmode=bicycling';
+            return url;
+        }
+
+        function abrirRotaPOINoGoogleMaps(destinoLat, destinoLng, btnEl) {
+            var destino = (destinoLat != null && destinoLng != null && !isNaN(Number(destinoLat)) && !isNaN(Number(destinoLng)))
+                ? { lat: Number(destinoLat), lng: Number(destinoLng) }
+                : null;
+
+            function abrirComOrigem(origem) {
+                var linkFinal = urlGoogleMapsPedal(destino, origem);
+                if (btnEl) {
+                    btnEl.setAttribute('href', linkFinal);
+                }
+                window.open(linkFinal, '_blank', 'noopener,noreferrer');
+            }
+
+            if (navigator.geolocation && typeof navigator.geolocation.getCurrentPosition === 'function') {
+                var textoOriginal = btnEl ? btnEl.innerHTML : '';
+                if (btnEl) {
+                    btnEl.innerHTML = '<i class="fas fa-location-arrow" aria-hidden="true"></i> Obtendo localização...';
+                }
+                navigator.geolocation.getCurrentPosition(
+                    function(pos) {
+                        if (btnEl && textoOriginal) btnEl.innerHTML = textoOriginal;
+                        abrirComOrigem({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+                    },
+                    function() {
+                        if (btnEl && textoOriginal) btnEl.innerHTML = textoOriginal;
+                        abrirComOrigem(null);
+                    },
+                    { enableHighAccuracy: true, timeout: 4500, maximumAge: 60000 }
+                );
+            } else {
+                abrirComOrigem(null);
+            }
         }
 
         /* Atualiza o href do botão já embutido no HTML do popup (modo ciclismo) */
@@ -831,6 +970,218 @@ Fundiária e Patrimonial, Logística, Gestão Urbana, Gestão de Resíduos Sóli
         });
         map.addControl(new InfoControl());
 
+        /* --- CRIAÇÃO DO BOTÃO 'Clima' NO MAPA E INTEGRAÇÃO METEOROLÓGICA (OPEN-METEO) --- */
+        var ClimaControl = L.Control.extend({
+            options: { position: 'topleft' },
+            onAdd: function (map) {
+                var container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+                var button = L.DomUtil.create('a', 'leaflet-control-clima', container);
+                button.innerHTML = '<span class="clima-icone">⛅</span><span>Clima</span>';
+                button.href = '#';
+                button.title = 'Previsão meteorológica e vento para pedalar';
+
+                L.DomEvent.on(button, 'click', function (e) {
+                    L.DomEvent.stopPropagation(e);
+                    L.DomEvent.preventDefault(e);
+                    abrirModalClima(false);
+                });
+
+                return container;
+            }
+        });
+        map.addControl(new ClimaControl());
+
+        function direcaoVentoTexto(graus) {
+            if (graus === null || graus === undefined || isNaN(graus)) return '--';
+            var dirs = ['Norte (N)', 'Nordeste (NE)', 'Leste (L)', 'Sudeste (SE)', 'Sul (S)', 'Sudoeste (SO)', 'Oeste (O)', 'Noroeste (NO)'];
+            var idx = Math.round(((graus % 360) / 45)) % 8;
+            return dirs[idx] + ' (' + Math.round(graus) + '°)';
+        }
+
+        function descricaoCodigoTempo(code) {
+            var mapa = {
+                0: '☀️ Céu limpo',
+                1: '🌤️ Predominantemente limpo',
+                2: '⛅ Parcialmente nublado',
+                3: '☁️ Nublado',
+                45: '🌫️ Neblina / Nevoeiro',
+                48: '🌫️ Nevoeiro úmido',
+                51: '🌦️ Garoa leve',
+                53: '🌦️ Garoa moderada',
+                55: '🌧️ Garoa intensa',
+                61: '🌧️ Chuva fraca',
+                63: '🌧️ Chuva moderada',
+                65: '🌧️ Chuva forte',
+                71: '🌨️ Precipitação invernal',
+                80: '🌦️ Pancadas leves de chuva',
+                81: '🌧️ Pancadas moderadas',
+                82: '⛈️ Pancadas fortes',
+                95: '⛈️ Trovoadas',
+                96: '⛈️ Trovoadas com granizo',
+                99: '⛈️ Tempestade severa'
+            };
+            return mapa[code] || '🌤️ Condição variável';
+        }
+
+        function renderizarDadosClima(dados, lat, lon, veioDoCache, dataSalvaTexto) {
+            var conteudoEl = document.getElementById('climaConteudo');
+            var avisoEl = document.getElementById('climaOfflineAviso');
+            var coordsEl = document.getElementById('climaCoordsInfo');
+            var windyEl = document.getElementById('linkWindyClima');
+
+            coordsEl.textContent = 'Coordenadas do centro do mapa: ' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ' (Rio Grande / Região)';
+            windyEl.href = 'https://www.windy.com/' + lat.toFixed(3) + '/' + lon.toFixed(3);
+
+            if (veioDoCache) {
+                avisoEl.style.display = 'block';
+                avisoEl.innerHTML = '<b>Modo Offline:</b> Exibindo a última previsão salva no aparelho' + (dataSalvaTexto ? ' em <b>' + dataSalvaTexto + '</b>.' : '.');
+            } else {
+                avisoEl.style.display = 'none';
+            }
+
+            var atual = dados.current || {};
+            var horario = dados.hourly || {};
+
+            var temp = atual.temperature_2m != null ? Math.round(atual.temperature_2m) + ' °C' : '--';
+            var sensacao = atual.apparent_temperature != null ? Math.round(atual.apparent_temperature) + ' °C' : '--';
+            var umidade = atual.relative_humidity_2m != null ? Math.round(atual.relative_humidity_2m) + '%' : '--';
+            var vento = atual.wind_speed_10m != null ? Math.round(atual.wind_speed_10m) + ' km/h' : '--';
+            var rajadas = atual.wind_gusts_10m != null ? Math.round(atual.wind_gusts_10m) + ' km/h' : '--';
+            var dirVento = direcaoVentoTexto(atual.wind_direction_10m);
+            var condicao = descricaoCodigoTempo(atual.weather_code);
+
+            var alertaVento = '';
+            if (atual.wind_speed_10m != null) {
+                if (atual.wind_speed_10m >= 35) {
+                    alertaVento = '<div style="margin-top:8px; padding:6px 9px; background:#fdecea; border-left:3px solid #c0392b; border-radius:4px; font-size:11px; color:#922b21;"><b>Atenção ao vento forte:</b> Rajadas podem exigir esforço extra em trechos abertos e na praia.</div>';
+                } else if (atual.wind_speed_10m >= 22) {
+                    alertaVento = '<div style="margin-top:8px; padding:6px 9px; background:#fef9e7; border-left:3px solid #f39c12; border-radius:4px; font-size:11px; color:#7d6608;"><b>Vento moderado:</b> Considere a direção do vento ao planejar ida e volta.</div>';
+                }
+            }
+
+            var htmlFinal = '' +
+                '<div style="font-size:14px; font-weight:bold; color:#2c3e50; margin-bottom:4px;">' + condicao + '</div>' +
+                '<div class="clima-grid-atual">' +
+                    '<div class="clima-card">' +
+                        '<div class="clima-card-label">Temperatura</div>' +
+                        '<div class="clima-card-val">' + temp + '</div>' +
+                        '<div class="clima-card-sub">Sensação: ' + sensacao + '</div>' +
+                    '</div>' +
+                    '<div class="clima-card">' +
+                        '<div class="clima-card-label">Vento</div>' +
+                        '<div class="clima-card-val">' + vento + '</div>' +
+                        '<div class="clima-card-sub">Rajadas: ' + rajadas + '</div>' +
+                    '</div>' +
+                    '<div class="clima-card">' +
+                        '<div class="clima-card-label">Direção do Vento</div>' +
+                        '<div class="clima-card-val" style="font-size:13px;">' + dirVento + '</div>' +
+                        '<div class="clima-card-sub">De onde o vento sopra</div>' +
+                    '</div>' +
+                    '<div class="clima-card">' +
+                        '<div class="clima-card-label">Umidade Relativa</div>' +
+                        '<div class="clima-card-val">' + umidade + '</div>' +
+                        '<div class="clima-card-sub">Condição atual</div>' +
+                    '</div>' +
+                '</div>' +
+                alertaVento;
+
+            if (Array.isArray(horario.time) && horario.time.length > 0) {
+                var agoraMs = Date.now();
+                var linhasHoras = [];
+                for (var i = 0; i < horario.time.length && linhasHoras.length < 6; i++) {
+                    var tMs = Date.parse(horario.time[i]);
+                    if (!isNaN(tMs) && tMs >= (agoraMs - 3600000)) {
+                        var horaStr = String(horario.time[i]).slice(11, 16);
+                        var tHora = horario.temperature_2m && horario.temperature_2m[i] != null ? Math.round(horario.temperature_2m[i]) + '°C' : '--';
+                        var vHora = horario.wind_speed_10m && horario.wind_speed_10m[i] != null ? Math.round(horario.wind_speed_10m[i]) + ' km/h' : '--';
+                        var cHora = horario.precipitation_probability && horario.precipitation_probability[i] != null ? horario.precipitation_probability[i] + '%' : '--';
+                        linhasHoras.push(
+                            '<tr>' +
+                                '<td><b>' + horaStr + '</b></td>' +
+                                '<td>' + tHora + '</td>' +
+                                '<td>' + vHora + '</td>' +
+                                '<td>' + cHora + '</td>' +
+                            '</tr>'
+                        );
+                    }
+                }
+                if (linhasHoras.length > 0) {
+                    htmlFinal += '' +
+                        '<div style="font-weight:bold; color:#1b4d3e; margin-top:12px; font-size:12px;">🕒 Próximas Horas</div>' +
+                        '<table class="clima-tabela">' +
+                            '<thead><tr><th>Hora</th><th>Temp.</th><th>Vento</th><th>Chuva</th></tr></thead>' +
+                            '<tbody>' + linhasHoras.join('') + '</tbody>' +
+                        '</table>';
+                }
+            }
+
+            conteudoEl.innerHTML = htmlFinal;
+        }
+
+        function abrirModalClima(forcarRefresh) {
+            var modal = document.getElementById('climaModal');
+            var conteudoEl = document.getElementById('climaConteudo');
+            var avisoEl = document.getElementById('climaOfflineAviso');
+            modal.style.display = 'flex';
+
+            var centro = (typeof map !== 'undefined' && map && map.getCenter) ? map.getCenter() : { lat: -32.035, lng: -52.098 };
+            var lat = centro.lat;
+            var lon = centro.lng;
+
+            conteudoEl.innerHTML = 'Buscando previsão atualizada...';
+            avisoEl.style.display = 'none';
+
+            var apiUrl = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(4) +
+                '&longitude=' + lon.toFixed(4) +
+                '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m' +
+                '&hourly=temperature_2m,precipitation_probability,wind_speed_10m' +
+                '&wind_speed_unit=kmh&timezone=America%2FSao_Paulo&forecast_days=2';
+
+            fetch(apiUrl)
+                .then(function(resp) {
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    return resp.json();
+                })
+                .then(function(dados) {
+                    var agoraFormatado = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+                    try {
+                        localStorage.setItem('geopedal_clima_cache', JSON.stringify({
+                            dados: dados,
+                            lat: lat,
+                            lon: lon,
+                            salvoEm: agoraFormatado
+                        }));
+                    } catch (e) {}
+                    renderizarDadosClima(dados, lat, lon, false, agoraFormatado);
+                })
+                .catch(function() {
+                    try {
+                        var salvo = localStorage.getItem('geopedal_clima_cache');
+                        if (salvo) {
+                            var parsed = JSON.parse(salvo);
+                            renderizarDadosClima(parsed.dados, parsed.lat || lat, parsed.lon || lon, true, parsed.salvoEm || '');
+                            return;
+                        }
+                    } catch (e) {}
+                    conteudoEl.innerHTML = '<div style="padding:10px; background:#fdecea; border-radius:6px; color:#922b21;">Sem conexão com a internet e nenhuma previsão salva anteriormente neste aparelho. Conecte-se uma vez para salvar os dados para consulta offline.</div>';
+                });
+        }
+
+        document.getElementById('closeClimaModal').addEventListener('click', function() {
+            document.getElementById('climaModal').style.display = 'none';
+        });
+        document.getElementById('btnFecharClima').addEventListener('click', function() {
+            document.getElementById('climaModal').style.display = 'none';
+        });
+        document.getElementById('btnAtualizarClima').addEventListener('click', function() {
+            abrirModalClima(true);
+        });
+        document.getElementById('climaModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                this.style.display = 'none';
+            }
+        });
+
         document.getElementById('closeInfoModal').addEventListener('click', function() {
             document.getElementById('infoModal').style.display = 'none';
         });
@@ -884,6 +1235,54 @@ Fundiária e Patrimonial, Logística, Gestão Urbana, Gestão de Resíduos Sóli
                                               {pane: 'pane_PERFILALTIMTRICO_2'});
         bounds_group.addLayer(layer_PERFILALTIMTRICO_2);
 
+        function obterCoordenadasPOI(feature, layer) {
+            if (layer && typeof layer.getLatLng === 'function') {
+                var ll = layer.getLatLng();
+                if (ll && ll.lat != null && ll.lng != null) {
+                    return { lat: ll.lat, lng: ll.lng };
+                }
+            }
+            var geom = feature && feature.geometry;
+            if (geom && geom.coordinates) {
+                if (geom.type === 'Point' && Array.isArray(geom.coordinates) && geom.coordinates.length >= 2) {
+                    return { lat: Number(geom.coordinates[1]), lng: Number(geom.coordinates[0]) };
+                }
+            }
+            return null;
+        }
+
+        function blocoBotaoGoogleMapsPOI(feature, layer) {
+            var coords = obterCoordenadasPOI(feature, layer);
+            var latVal = coords ? coords.lat : '';
+            var lngVal = coords ? coords.lng : '';
+            var hrefInicial = urlGoogleMapsPedal(coords, null);
+            return '<div style="margin-top: 10px; text-align: center;">' +
+                '<a href="' + hrefInicial + '" target="_blank" rel="noopener noreferrer" class="btn-gmaps-rota" ' +
+                'onclick="abrirRotaPOINoGoogleMaps(\'' + latVal + '\', \'' + lngVal + '\', this); return false;">' +
+                '<i class="fas fa-map-marked-alt" aria-hidden="true"></i> Abrir rota no Google Maps</a></div>';
+        }
+
+        function atualizarBotaoPOINoPopup(popup, feature, layer, tentativa) {
+            tentativa = tentativa || 0;
+            var popupEl = popup && popup.getElement ? popup.getElement() : null;
+            if (!popupEl && tentativa < 8) {
+                setTimeout(function() {
+                    atualizarBotaoPOINoPopup(popup, feature, layer, tentativa + 1);
+                }, 40);
+                return;
+            }
+            if (!popupEl) return;
+            var btn = popupEl.querySelector('.btn-gmaps-rota');
+            if (!btn) return;
+            var coords = obterCoordenadasPOI(feature, layer) || (popup.getLatLng ? popup.getLatLng() : null);
+            var latVal = (coords && coords.lat != null) ? coords.lat : '';
+            var lngVal = (coords && coords.lng != null) ? coords.lng : '';
+            btn.setAttribute('href', urlGoogleMapsPedal(coords, null));
+            btn.setAttribute('target', '_blank');
+            btn.setAttribute('rel', 'noopener noreferrer');
+            btn.setAttribute('onclick', "abrirRotaPOINoGoogleMaps('" + latVal + "', '" + lngVal + "', this); return false;");
+        }
+
         /* --- POPUPS DE ATRAÇÕES RURAIS E URBANAS --- */
         function pop_AtraesRurais_3(feature, layer) {
             var props = feature.properties || {};
@@ -897,11 +1296,12 @@ Fundiária e Patrimonial, Logística, Gestão Urbana, Gestão de Resíduos Sóli
                     ' + (endereco ? '<tr><td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 4px;"><b>Endereço:</b> ' + autolinker.link(String(endereco)) + '</td></tr>' : '') + '\
                     ' + (descricao ? '<tr><td colspan="2" style="font-size: 11px; color: #444; padding-bottom: 6px;"><b>Descrição:</b> ' + autolinker.link(String(descricao)) + '</td></tr>' : '') + '\
                     <tr><td colspan="2" style="text-align: center; padding-top: 4px;"><img src="images/' + imgSlug + '.jpg" style="width: 100%; height: 130px; object-fit: cover; border-radius: 4px;" onerror="handleImageError(this, \'' + imgSlug + '\')"></td></tr>\
-                </table>';
+                </table>' + blocoBotaoGoogleMapsPOI(feature, layer);
             var content = removeEmptyRowsFromPopupContent(popupContent, feature);
             layer.on('popupopen', function(e) {
                 addClassToPopupIfMedia(content, e.popup);
                 ajustarPopupAposImagem(e.popup);
+                atualizarBotaoPOINoPopup(e.popup, feature, layer, 0);
             });
             layer.bindPopup(content, { maxHeight: 400 });
         }
@@ -918,11 +1318,12 @@ Fundiária e Patrimonial, Logística, Gestão Urbana, Gestão de Resíduos Sóli
                     ' + (endereco ? '<tr><td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 4px;"><b>Endereço:</b> ' + autolinker.link(String(endereco)) + '</td></tr>' : '') + '\
                     ' + (descricao ? '<tr><td colspan="2" style="font-size: 11px; color: #444; padding-bottom: 6px;"><b>Descrição:</b> ' + autolinker.link(String(descricao)) + '</td></tr>' : '') + '\
                     <tr><td colspan="2" style="text-align: center; padding-top: 4px;"><img src="images/' + imgSlug + '.jpg" style="width: 100%; height: 130px; object-fit: cover; border-radius: 4px;" onerror="handleImageError(this, \'' + imgSlug + '\')"></td></tr>\
-                </table>';
+                </table>' + blocoBotaoGoogleMapsPOI(feature, layer);
             var content = removeEmptyRowsFromPopupContent(popupContent, feature);
             layer.on('popupopen', function(e) {
                 addClassToPopupIfMedia(content, e.popup);
                 ajustarPopupAposImagem(e.popup);
+                atualizarBotaoPOINoPopup(e.popup, feature, layer, 0);
             });
             layer.bindPopup(content, { maxHeight: 400 });
         }
@@ -955,11 +1356,12 @@ Fundiária e Patrimonial, Logística, Gestão Urbana, Gestão de Resíduos Sóli
                     ' + (redeSocial ? '<tr><td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 3px;"><b>Rede Social:</b> ' + autolinker.link(String(redeSocial)) + '</td></tr>' : '') + '\
                     ' + (descricao ? '<tr><td colspan="2" style="font-size: 11px; color: #444; padding-bottom: 6px;"><b>Descrição:</b> ' + autolinker.link(String(descricao)) + '</td></tr>' : '') + '\
                     <tr><td colspan="2" style="text-align: center; padding-top: 4px;"><img src="images/' + imgSlug + '.jpg" style="width: 100%; height: 130px; object-fit: cover; border-radius: 4px;" onerror="handleImageError(this, \'' + imgSlug + '\')"></td></tr>\
-                </table>';
+                </table>' + blocoBotaoGoogleMapsPOI(feature, layer);
             var content = removeEmptyRowsFromPopupContent(popupContent, feature);
             layer.on('popupopen', function(e) {
                 addClassToPopupIfMedia(content, e.popup);
                 ajustarPopupAposImagem(e.popup);
+                atualizarBotaoPOINoPopup(e.popup, feature, layer, 0);
             });
             layer.bindPopup(content, { maxHeight: 400 });
         }
@@ -974,8 +1376,11 @@ Fundiária e Patrimonial, Logística, Gestão Urbana, Gestão de Resíduos Sóli
                     <tr><td colspan="2" style="font-size: 13px; font-weight: bold; color: #2c3e50; padding-bottom: 4px;">' + autolinker.link(String(nomeLocal)) + '</td></tr>\
                     ' + (endereco ? '<tr><td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 3px;"><b>Endereço:</b> ' + autolinker.link(String(endereco)) + '</td></tr>' : '') + '\
                     ' + (contato ? '<tr><td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 3px;"><b>Contato:</b> ' + autolinker.link(String(contato)) + '</td></tr>' : '') + '\
-                </table>';
+                </table>' + blocoBotaoGoogleMapsPOI(feature, layer);
             var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            layer.on('popupopen', function(e) {
+                atualizarBotaoPOINoPopup(e.popup, feature, layer, 0);
+            });
             layer.bindPopup(content, { maxHeight: 400 });
         }
 
@@ -1093,13 +1498,13 @@ Fundiária e Patrimonial, Logística, Gestão Urbana, Gestão de Resíduos Sóli
         map.createPane('pane_PistasBMXDIRTYPARK_10'); map.getPane('pane_PistasBMXDIRTYPARK_10').style.zIndex = 410; bounds_group.addLayer(layer_PistasBMXDIRTYPARK_10);
 
         // Cicloviagens e Rotas (Visual fino + área de toque invisível de 18px)
-        var layer_CassinoxBarraChuFaixalitornea_11 = new L.geoJson.multiStyle(json_CassinoxBarraChuFaixalitornea_11, { attribution: '', interactive: true, onEachFeature: pop_RotaGeral, styles: [function() { return {pane: 'pane_CassinoxBarraChuFaixalitornea_11', opacity: 0.01, color: 'rgba(7,239,252,1.0)', weight: 18.0}; }, function() { return {pane: 'pane_CassinoxBarraChuFaixalitornea_11', color: 'rgba(7,239,252,1.0)', weight: 4.0}; }, function() { return {pane: 'pane_CassinoxBarraChuFaixalitornea_11', color: 'rgba(243,253,2,1.0)', weight: 4.0}; }] });
+        var layer_CassinoxBarraChuFaixalitornea_11 = new L.geoJson.multiStyle(json_CassinoxBarraChuFaixalitornea_11, { attribution: '', interactive: true, onEachFeature: pop_RotaPedalComGmaps, styles: [function() { return {pane: 'pane_CassinoxBarraChuFaixalitornea_11', opacity: 0.01, color: 'rgba(7,239,252,1.0)', weight: 18.0}; }, function() { return {pane: 'pane_CassinoxBarraChuFaixalitornea_11', color: 'rgba(7,239,252,1.0)', weight: 4.0}; }, function() { return {pane: 'pane_CassinoxBarraChuFaixalitornea_11', color: 'rgba(243,253,2,1.0)', weight: 4.0}; }] });
         map.createPane('pane_CassinoxBarraChuFaixalitornea_11'); map.getPane('pane_CassinoxBarraChuFaixalitornea_11').style.zIndex = 411; bounds_group.addLayer(layer_CassinoxBarraChuFaixalitornea_11);
 
-        var layer_VoltaLagunadosPatos_12 = new L.geoJson.multiStyle(json_VoltaLagunadosPatos_12, { attribution: '', interactive: true, onEachFeature: pop_RotaGeral, styles: [function() { return {pane: 'pane_VoltaLagunadosPatos_12', opacity: 0.01, color: 'rgba(7,239,252,1.0)', weight: 18.0}; }, function() { return {pane: 'pane_VoltaLagunadosPatos_12', color: 'rgba(7,239,252,1.0)', weight: 4.0}; }, function() { return {pane: 'pane_VoltaLagunadosPatos_12', color: 'rgba(243,253,2,1.0)', weight: 4.0}; }] });
+        var layer_VoltaLagunadosPatos_12 = new L.geoJson.multiStyle(json_VoltaLagunadosPatos_12, { attribution: '', interactive: true, onEachFeature: pop_RotaPedalComGmaps, styles: [function() { return {pane: 'pane_VoltaLagunadosPatos_12', opacity: 0.01, color: 'rgba(7,239,252,1.0)', weight: 18.0}; }, function() { return {pane: 'pane_VoltaLagunadosPatos_12', color: 'rgba(7,239,252,1.0)', weight: 4.0}; }, function() { return {pane: 'pane_VoltaLagunadosPatos_12', color: 'rgba(243,253,2,1.0)', weight: 4.0}; }] });
         map.createPane('pane_VoltaLagunadosPatos_12'); map.getPane('pane_VoltaLagunadosPatos_12').style.zIndex = 412; bounds_group.addLayer(layer_VoltaLagunadosPatos_12);
 
-        var layer_VoltaLagoaMirim_13 = new L.geoJson.multiStyle(json_VoltaLagoaMirim_13, { attribution: '', interactive: true, onEachFeature: pop_RotaGeral, styles: [function() { return {pane: 'pane_VoltaLagoaMirim_13', opacity: 0.01, color: 'rgba(7,239,252,1.0)', weight: 18.0}; }, function() { return {pane: 'pane_VoltaLagoaMirim_13', color: 'rgba(7,239,252,1.0)', weight: 4.0}; }, function() { return {pane: 'pane_VoltaLagoaMirim_13', color: 'rgba(243,253,2,1.0)', weight: 4.0}; }] });
+        var layer_VoltaLagoaMirim_13 = new L.geoJson.multiStyle(json_VoltaLagoaMirim_13, { attribution: '', interactive: true, onEachFeature: pop_RotaPedalComGmaps, styles: [function() { return {pane: 'pane_VoltaLagoaMirim_13', opacity: 0.01, color: 'rgba(7,239,252,1.0)', weight: 18.0}; }, function() { return {pane: 'pane_VoltaLagoaMirim_13', color: 'rgba(7,239,252,1.0)', weight: 4.0}; }, function() { return {pane: 'pane_VoltaLagoaMirim_13', color: 'rgba(243,253,2,1.0)', weight: 4.0}; }] });
         map.createPane('pane_VoltaLagoaMirim_13'); map.getPane('pane_VoltaLagoaMirim_13').style.zIndex = 413; bounds_group.addLayer(layer_VoltaLagoaMirim_13);
 
         // Velódromos com Preenchimento Laranja e Borda Escura + Rótulos Discretos
