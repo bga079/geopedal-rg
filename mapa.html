@@ -1,0 +1,2054 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+
+        /* --- LOGO (SUPERIOR ESQUERDA) --- */
+        .floating-logo {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 1000;
+            pointer-events: none;
+        }
+        .floating-logo img {
+            height: 95px;
+            width: auto;
+            object-fit: contain;
+            filter: drop-shadow(0px 3px 6px rgba(0, 0, 0, 0.5));
+            pointer-events: auto;
+        }
+        .leaflet-top.leaflet-left {
+            margin-top: 115px;
+        }
+
+        /* --- BARRA DE ALTIMETRIA (INFERIOR DIREITA) --- */
+        .altimetry-legend {
+            position: absolute;
+            bottom: 25px;
+            right: 15px;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.92);
+            padding: 8px 12px;
+            border-radius: 6px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            font-family: 'Open Sans', sans-serif;
+            font-size: 11px;
+            color: #323232;
+            text-align: center;
+            display: none;
+            backdrop-filter: blur(2px);
+        }
+        .altimetry-bar {
+            width: 140px;
+            height: 8px;
+            background: linear-gradient(to right, #2b83ba, #abd9e9, #ffffbf, #fdae61, #d7191c);
+            border: 1px solid #ccc;
+            margin: 4px auto 2px auto;
+            border-radius: 3px;
+        }
+        .altimetry-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            font-weight: bold;
+            color: #444;
+        }
+
+        /* --- BARRA DE CONTATO (INFERIOR ESQUERDA) --- */
+        .bottom-left-info {
+            display: none;
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 5px 12px 5px 10px;
+            border-radius: 4px;
+            box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+            font-family: 'Open Sans', sans-serif;
+            font-size: 11px;
+            color: #333;
+            backdrop-filter: blur(2px);
+            max-width: 440px;
+            line-height: 1.4;
+        }
+
+        /* --- EFEITO PISCANTE / BUFFER SEM CAIXA EM "COMO USAR?" --- */
+        .link-como-usar {
+            display: inline-block;
+            color: #1b4d3e;
+            text-decoration: none;
+            font-weight: bold;
+            margin-left: 24px;
+            float: right;
+            cursor: pointer;
+            text-shadow: 0 0 6px rgba(39, 174, 96, 0.45);
+            animation: piscarSuave 1.8s infinite ease-in-out;
+        }
+
+        @keyframes piscarSuave {
+            0%, 100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.35;
+                transform: scale(0.98);
+            }
+        }
+
+        /* --- BOTÃO "CLIMA" NO MAPA E MODAL DE PREVISÃO --- */
+        .leaflet-bar a.leaflet-control-clima {
+            width: 30px !important;
+            min-width: 30px !important;
+            height: 30px !important;
+            min-height: 30px !important;
+            line-height: 1 !important;
+            padding: 2px 0 !important;
+            font-family: 'Open Sans', sans-serif;
+            font-size: 8px;
+            font-weight: 700;
+            color: #1b4d3e;
+            background-color: #ffffff;
+            display: inline-flex !important;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .leaflet-bar a.leaflet-control-clima .clima-icone {
+            font-size: 13px;
+            line-height: 1;
+        }
+        .leaflet-bar a.leaflet-control-clima:hover {
+            background-color: #f0f7f4;
+            color: #134d2e;
+        }
+        .clima-grid-atual {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin: 12px 0;
+        }
+        .clima-card {
+            background: #f5f9f7;
+            border: 1px solid #dcebe4;
+            border-radius: 8px;
+            padding: 9px 10px;
+        }
+        .clima-card-label {
+            font-size: 10px;
+            color: #5c7068;
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
+        .clima-card-val {
+            font-size: 15px;
+            font-weight: 700;
+            color: #1b4d3e;
+            margin-top: 2px;
+        }
+        .clima-card-sub {
+            font-size: 11px;
+            color: #4a5b54;
+            margin-top: 1px;
+        }
+        .clima-tabela {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin-top: 6px;
+        }
+        .clima-tabela th {
+            background: #1b4d3e;
+            color: #ffffff;
+            text-align: left;
+            padding: 6px 8px;
+            font-weight: 600;
+        }
+        .clima-tabela td {
+            padding: 6px 8px;
+            border-bottom: 1px solid #e6ece9;
+            color: #333;
+        }
+        .clima-tabela tr:nth-child(even) td {
+            background: #f9fbfa;
+        }
+
+        /* --- ESTILOS DO BOTÃO 'i' E DA JANELA MODAL --- */
+        .leaflet-bar a.leaflet-control-info {
+            font-weight: bold;
+            font-family: 'Times New Roman', serif;
+            font-style: italic;
+            font-size: 18px;
+            line-height: 26px;
+            color: #333;
+        }
+        .info-modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            backdrop-filter: blur(3px);
+            align-items: center;
+            justify-content: center;
+        }
+        .info-modal-content {
+            background-color: #fff;
+            padding: 24px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 520px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            font-family: 'Open Sans', sans-serif;
+            position: relative;
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+        .info-modal-close {
+            position: absolute;
+            top: 12px;
+            right: 16px;
+            font-size: 22px;
+            font-weight: bold;
+            color: #666;
+            cursor: pointer;
+            border: none;
+            background: none;
+        }
+        .info-modal-close:hover {
+            color: #000;
+        }
+
+        /* --- ESTILO DISCRETO PARA RÓTULOS (TOOLTIPS) NO MAPA --- */
+        .leaflet-tooltip-own {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid #777;
+            border-radius: 3px;
+            padding: 2px 5px;
+            font-size: 10px;
+            font-weight: bold;
+            color: #2c3e50;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+
+        /* Botão Google Maps — somente rotas de pedal */
+        a.btn-gmaps-rota {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background-color: #1a5c38;
+            color: #ffffff !important;
+            padding: 9px 14px;
+            border-radius: 6px;
+            text-decoration: none !important;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: 'Open Sans', sans-serif;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+            transition: background-color 0.15s ease;
+        }
+        a.btn-gmaps-rota:hover,
+        a.btn-gmaps-rota:focus {
+            background-color: #134d2e;
+            color: #ffffff !important;
+        }
+        a.btn-gmaps-rota i {
+            font-size: 14px;
+        }
+
+        /* Botão Download GPX — rotas de pedal */
+        button.btn-gpx-rota {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background-color: #27ae60;
+            color: #ffffff;
+            border: none;
+            padding: 9px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: 'Open Sans', sans-serif;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+            cursor: pointer;
+            width: 100%;
+            margin-top: 8px;
+            transition: background-color 0.15s ease;
+        }
+        button.btn-gpx-rota:hover,
+        button.btn-gpx-rota:focus {
+            background-color: #1e8449;
+        }
+
+        /* Aumenta o botão do controle de camadas para facilitar o toque no celular */
+        .leaflet-control-layers-toggle {
+            width: 44px !important;
+            height: 44px !important;
+            background-size: 26px 26px !important;
+        }
+
+        .leaflet-control-layers-toggle::after {
+            font-size: 22px !important;
+            line-height: 44px !important;
+        }
+
+        /* Aumenta e afasta o botão de camadas para facilitar o toque no smartfone */
+        .leaflet-control-layers {
+            border-radius: 10px !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3) !important;
+        }
+        .leaflet-control-layers-toggle {
+            width: 52px !important;
+            height: 52px !important;
+            background-size: 30px 30px !important;
+            background-position: center !important;
+        }
+        .leaflet-control-layers-toggle::after {
+            font-size: 30px !important;
+            line-height: 52px !important;
+            font-weight: bold !important;
+        }
+
+        /* Linha visual fina e limpa; o toque ampliado no celular é feito pela trilha invisível */
+
+        /* Logótipo com tamanho ideal e total interatividade para zoom/clique */
+        img[src*="geo_pedal_rg"], .logo-img {
+            max-width: 150px !important;
+            width: 100% !important;
+            height: auto !important;
+            cursor: pointer;
+            pointer-events: auto !important;
+        }
+
+        @media (max-width: 768px) {
+            img[src*="geo_pedal_rg"], .logo-img {
+                max-width: 120px !important; /* Tamanho maior e confortável no telemóvel */
+            }
+        }
+        </style>
+
+        <!-- --- SCRIPT DE PROTEÇÃO (BOTÃO DIREITO E ATALHOS) --- -->
+        <script>
+            document.addEventListener('contextmenu', function(e) {
+                e.preventDefault();
+                alert('Atenção: Os dados e códigos do GEOPEDAL RG são protegidos por direitos autorais.');
+            });
+
+            document.addEventListener('keydown', function(e) {
+                if (
+                    e.keyCode === 123 || // F12
+                    (e.ctrlKey && e.shiftKey && (e.keyCode === 73 || e.keyCode === 74)) || // Ctrl+Shift+I / J
+                    (e.keyCode === 85 && e.ctrlKey) || // Ctrl+U
+                    (e.keyCode === 83 && e.ctrlKey)    // Ctrl+S
+                ) {
+                    e.preventDefault();
+                    return false;
+                }
+            });
+        </script>
+        <title>GEOPEDAL RG</title>
+    </head>
+    <body>
+        <!-- Logomarca Flutuante (Superior Esquerda) -->
+        <div class="floating-logo">
+            <img src="images/geo_pedal_rg.webp" alt="Logo GeoPedal RG" onerror="this.style.display='none'">
+        </div>
+
+        <!-- Barra de Informações/Contato (Inferior Esquerda) -->
+        <div class="bottom-left-info">
+            Contato: <a href="mailto:bga079@gmail.com" style="text-decoration: none; color: inherit;">bga079@gmail.com</a> | 
+            <span style="display: inline-flex; align-items: center; gap: 6px; vertical-align: middle;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="12" fill="#25D366"/>
+                    <path fill="#FFFFFF" d="M17.472 14.382c-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/>
+                </svg>
+                <a href="https://wa.me/5553999421213" target="_blank" style="text-decoration: none; color: inherit; font-weight: bold;">
+                    (53) 99942-1213
+                </a>
+            </span>
+            . Téc. Geo. Bruno Almeida.
+            <!-- Link do Vídeo Tutorial -->
+            <a href="#" onclick="abrirVideoTutorial(); return false;" class="link-como-usar">
+                Como usar? 🎥
+            </a>
+        </div>
+
+        <!-- Barra de Escala / Altimetria (Inferior Direita) -->
+        <div class="altimetry-legend" id="altimetryLegend">
+            <div style="font-weight: bold; margin-bottom: 2px;">Perfil Altimétrico</div>
+            <div class="altimetry-bar"></div>
+            <div class="altimetry-labels">
+                <span>0m</span>
+                <span>20m</span>
+                <span>40m</span>
+            </div>
+        </div>
+
+        <!-- Janela Modal de Previsão Meteorológica (Clima) -->
+        <div class="info-modal" id="climaModal">
+            <div class="info-modal-content">
+                <button class="info-modal-close" id="closeClimaModal">&times;</button>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding-right:24px;">
+                    <h2 style="margin:0; color:#1b4d3e; font-size:18px;">⛅ Clima para Pedalar</h2>
+                    <button id="btnAtualizarClima" type="button" style="background:#eef6f2; color:#1b4d3e; border:1px solid #c5dfd3; padding:4px 9px; border-radius:5px; cursor:pointer; font-size:11px; font-weight:bold;">↻ Atualizar</button>
+                </div>
+                <div id="climaCoordsInfo" style="font-size:11px; color:#666; margin-top:4px;">Consultando previsão para o centro do mapa...</div>
+                <div id="climaOfflineAviso" style="display:none; margin-top:8px; padding:7px 10px; background:#fff8e1; border:1px solid #ffe082; border-radius:6px; font-size:11px; color:#7a5900;"></div>
+                <div id="climaConteudo" style="margin-top:10px; font-size:12px; color:#444;">
+                    Carregando dados meteorológicos...
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:16px; border-top:1px solid #eee; padding-top:12px;">
+                    <a id="linkWindyClima" href="https://www.windy.com/-32.035/-52.098" target="_blank" rel="noopener noreferrer" style="background:#2980b9; color:#fff; text-decoration:none; padding:7px 12px; border-radius:5px; font-size:11px; font-weight:bold;">💨 Mapa de Ventos (Windy)</a>
+                    <button id="btnFecharClima" type="button" style="background:#27ae60; color:#fff; border:none; padding:7px 14px; border-radius:5px; cursor:pointer; font-size:12px; font-weight:bold;">Fechar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Janela Modal de Informações (GEOPEDAL) -->
+        <div class="info-modal" id="infoModal">
+            <div class="info-modal-content">
+                <button class="info-modal-close" id="closeInfoModal">&times;</button>
+                <h2 style="margin-top:0; color:#2c3e50; font-size:18px;">🚴‍♂️ GEOPEDAL RG</h2>
+                <p style="font-size:13px; color:#555; line-height:1.5;">
+                    WebSIG interativo para ciclismo e cicloturismo no município de Rio Grande, RS. Desenvolvido para apoiar ciclistas no planejamento de trajetos seguros e na descoberta de atrativos locais.
+                </p>
+                <hr style="border:0; border-top:1px solid #eee; margin:15px 0;">
+                <h3 style="font-size:14px; color:#34495e; margin-bottom:10px;">📌 Informações de Uso:</h3>
+                <div style="font-size:12px; color:#555; line-height:1.7;">
+                    - Para informações sobre Rotas, POIS, clique sobre os símbolos no Mapa.<br>
+                    - Modalidades indicadas são as mais adaptadas às rotas, podendo o ciclista decidir com qual bike pedalar.<br>
+                    - As rotas iniciam preferencialmente em um ponto conhecido, podendo o ciclista decidir de onde partirá.<br>
+                    - Para maior detalhamento de logradouros, POIs (locais de interesse) e outros pontos do município utilize o Mapa Base Google Hybrid.<br>
+                    - Se você tem interesse pela ferramenta! Projetamos WEBSIGs(mapas interativos) para qualquer região. Outras finalidades: Setores da Economia, Gestão Ambiental, Gestão 
+Fundiária e Patrimonial, Logística, Gestão Urbana, Gestão de Resíduos Sólidos e Recursos Hídricos.<br>
+                </div>
+                <div style="text-align: right; margin-top: 20px;">
+                    <button id="btnGotIt" style="background:#27ae60; color:#fff; border:none; padding:8px 16px; border-radius:4px; cursor:pointer; font-size:12px; font-weight:bold;">Entendi</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/multi-style-layer.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="data/AtraesRurais_3.js"></script>
+        <script src="data/AtraesUrbanas_4.js"></script>
+        <script src="data/LojasOficinas_5.js"></script>
+        <script src="data/SeguranaEmergncia_6.js"></script>
+        <script src="data/COMPARTILHADO_7.js"></script>
+        <script src="data/CICLOVIAS_8.js"></script>
+        <script src="data/CICLOFAIXAS_9.js"></script>
+        <script src="data/PistasBMXDIRTYPARK_10.js"></script>
+        <script src="data/CassinoxBarraChuFaixalitornea_11.js"></script>
+        <script src="data/VoltaLagunadosPatos_12.js"></script>
+        <script src="data/VoltaLagoaMirim_13.js"></script>
+        <script src="data/Veldromos_14.js"></script>
+        <script src="data/RedeViriaPavimentada_15.js"></script>
+        <script src="data/Rota5MTBGRAVEL_16.js"></script>
+        <script src="data/Rota4MTBGRAVEL_17.js"></script>
+        <script src="data/Rota3MTBGRAVEL_18.js"></script>
+        <script src="data/Rota2MTBGRAVEL_19.js"></script>
+        <script src="data/Rota1MTBGRAVEL_20.js"></script>
+        <script src="data/Rota5MTBGRAVEL_21.js"></script>
+        <script src="data/Rota4MTBGRAVEL_22.js"></script>
+        <script src="data/Rota3MTBGRAVELROAD_23.js"></script>
+        <script src="data/Rota2MTBGRAVELROAD_24.js"></script>
+        <script src="data/Rota1MTBGRAVEL_25.js"></script>
+        <script src="data/Rota6MTBGRAVELROAD_26.js"></script>
+        <script src="data/Rota5MTBGRAVEL_27.js"></script>
+        <script src="data/Rota4MTBGRAVELROAD_28.js"></script>
+        <script src="data/Rota3MTBGRAVELROAD_29.js"></script>
+        <script src="data/Rota2MTBGRAVEL_30.js"></script>
+        <script src="data/Rota1MTBGRAVEL_31.js"></script>
+        <script src="data/Rota7MTBGRAVEL_32.js"></script>
+        <script src="data/Rota6MTBGRAVEL_33.js"></script>
+        <script src="data/Rota5MTBGRAVEL_34.js"></script>
+        <script src="data/Rota4MTBGRAVEL_35.js"></script>
+        <script src="data/Rota3MTBGRAVEL_36.js"></script>
+        <script src="data/Rota2MTBGRAVELROAD_37.js"></script>
+        <script src="data/Rota1MTBGRAVEL_38.js"></script>
+        <script src="data/Rota6_39.js"></script>
+        <script src="data/Rota5_40.js"></script>
+        <script src="data/Rota4_41.js"></script>
+        <script src="data/Rota3_42.js"></script>
+        <script src="data/Rota2_43.js"></script>
+        <script src="data/Rota1_44.js"></script>
+        <script>
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:19, minZoom:1
+        })
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/qgis2web/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+
+        /* --- FUNÇÃO AUXILIAR PARA FORMATAR O NOME DA IMAGEM (SLUGIFY) --- */
+        function slugify(text) {
+            if (!text) return '';
+            return text.toString()
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim()
+                .replace(/\s*\(\s*/g, '_')
+                .replace(/\s*\)\s*/g, '')
+                .replace(/\s+/g, '_')
+                .replace(/[^\w_]+/g, '')
+                .replace(/_+/g, '_')
+                .replace(/^_|_$/g, '');
+        }
+
+        /* Recalcula o tamanho do popup quando a imagem termina de carregar (evita “fora de esquadro” no 1º clique) */
+        function ajustarPopupAposImagem(popup) {
+            if (!popup || !popup.getElement) return;
+            var img = popup.getElement().querySelector('img');
+            if (!img) {
+                popup.update();
+                return;
+            }
+            var atualizar = function() {
+                popup.update();
+            };
+            if (img.complete && img.naturalHeight > 0) {
+                atualizar();
+            } else {
+                img.addEventListener('load', atualizar, { once: true });
+                img.addEventListener('error', atualizar, { once: true });
+            }
+        }
+
+        /* --- FUNÇÃO DE TENTATIVA AUTOMÁTICA DE EXTENSÕES --- */
+        function handleImageError(img, slug) {
+            if (!img.dataset.attempt || img.dataset.attempt === '1') {
+                img.dataset.attempt = '2';
+                img.src = 'images/' + slug + '.jpeg';
+            } else if (img.dataset.attempt === '2') {
+                img.dataset.attempt = '3';
+                img.src = 'images/' + slug + '.png';
+            } else if (img.dataset.attempt === '3') {
+                img.dataset.attempt = '4';
+                img.src = 'images/' + slug + '.webp';
+            } else {
+                img.style.display = 'none';
+            }
+        }
+
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            if (!popup._contentNode) {
+                return;
+            }
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    var img = popup._contentNode.querySelector('td img');
+                    if (img) {
+                        if (img.complete && img.naturalHeight > 0) {
+                            popup.update();
+                        } else {
+                            img.addEventListener('load', function() {
+                                popup.update();
+                            });
+                            img.addEventListener('error', function() {
+                                popup.update();
+                            });
+                        }
+                    }
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+
+        function urlGoogleMapsPedal(latlng, origemLatLng) {
+            var destino = (latlng && latlng.lat != null && latlng.lng != null)
+                ? (latlng.lat + ',' + latlng.lng)
+                : 'Centro,+Rio+Grande,+RS';
+            var url = 'https://www.google.com/maps/dir/?api=1';
+            if (origemLatLng && origemLatLng.lat != null && origemLatLng.lng != null) {
+                url += '&origin=' + encodeURIComponent(origemLatLng.lat + ',' + origemLatLng.lng);
+            }
+            url += '&destination=' + encodeURIComponent(destino) + '&travelmode=bicycling';
+            return url;
+        }
+
+        function abrirRotaPOINoGoogleMaps(destinoLat, destinoLng, btnEl) {
+            var destino = (destinoLat != null && destinoLng != null && !isNaN(Number(destinoLat)) && !isNaN(Number(destinoLng)))
+                ? { lat: Number(destinoLat), lng: Number(destinoLng) }
+                : null;
+
+            function abrirComOrigem(origem) {
+                var linkFinal = urlGoogleMapsPedal(destino, origem);
+                if (btnEl) {
+                    btnEl.setAttribute('href', linkFinal);
+                }
+                window.open(linkFinal, '_blank', 'noopener,noreferrer');
+            }
+
+            if (navigator.geolocation && typeof navigator.geolocation.getCurrentPosition === 'function') {
+                var textoOriginal = btnEl ? btnEl.innerHTML : '';
+                if (btnEl) {
+                    btnEl.innerHTML = '<i class="fas fa-location-arrow" aria-hidden="true"></i> Obtendo localização...';
+                }
+                navigator.geolocation.getCurrentPosition(
+                    function(pos) {
+                        if (btnEl && textoOriginal) btnEl.innerHTML = textoOriginal;
+                        abrirComOrigem({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+                    },
+                    function() {
+                        if (btnEl && textoOriginal) btnEl.innerHTML = textoOriginal;
+                        abrirComOrigem(null);
+                    },
+                    { enableHighAccuracy: true, timeout: 4500, maximumAge: 60000 }
+                );
+            } else {
+                abrirComOrigem(null);
+            }
+        }
+
+        /* Atualiza o href do botão já embutido no HTML do popup (modo ciclismo) */
+        function configurarBotaoGoogleMapsPedal(popup, tentativa) {
+            tentativa = tentativa || 0;
+            var popupEl = popup.getElement ? popup.getElement() : null;
+            if (!popupEl && tentativa < 8) {
+                setTimeout(function() {
+                    configurarBotaoGoogleMapsPedal(popup, tentativa + 1);
+                }, 40);
+                return;
+            }
+            if (!popupEl) {
+                return;
+            }
+            var btn = popupEl.querySelector('.btn-gmaps-rota');
+            if (!btn) {
+                return;
+            }
+            var latlng = popup.getLatLng ? popup.getLatLng() : null;
+            btn.setAttribute('href', urlGoogleMapsPedal(latlng));
+            btn.setAttribute('target', '_blank');
+            btn.setAttribute('rel', 'noopener noreferrer');
+            btn.removeAttribute('onclick');
+        }
+
+        /* --- FUNÇÕES PARA GERAR E BAIXAR ARQUIVO .GPX DA ROTA --- */
+        function gerarGPXString(feature, nomeRota) {
+            var tituloLimpo = String(nomeRota || 'Rota GeoPedal RG').replace(/[<>&]/g, function(c) {
+                return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c];
+            });
+
+            var gpx = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+                      '<gpx version="1.1" creator="GEOPEDAL RG" xmlns="http://www.topografix.com/GPX/1/1">\n' +
+                      '  <trk>\n' +
+                      '    <name>' + tituloLimpo + '</name>\n' +
+                      '    <trkseg>\n';
+
+            var geom = feature && feature.geometry;
+            if (geom && geom.coordinates) {
+                var linhas = [];
+                if (geom.type === 'LineString') {
+                    linhas = [geom.coordinates];
+                } else if (geom.type === 'MultiLineString') {
+                    linhas = geom.coordinates;
+                }
+
+                linhas.forEach(function(coords) {
+                    coords.forEach(function(pt) {
+                        if (Array.isArray(pt) && pt.length >= 2) {
+                            var lon = Number(pt[0]);
+                            var lat = Number(pt[1]);
+                            if (!isNaN(lat) && !isNaN(lon)) {
+                                if (pt.length >= 3 && pt[2] != null && !isNaN(Number(pt[2]))) {
+                                    gpx += '      <trkpt lat="' + lat + '" lon="' + lon + '"><ele>' + Number(pt[2]) + '</ele></trkpt>\n';
+                                } else {
+                                    gpx += '      <trkpt lat="' + lat + '" lon="' + lon + '"></trkpt>\n';
+                                }
+                            }
+                        }
+                    });
+                });
+            }
+
+            gpx += '    </trkseg>\n' +
+                   '  </trk>\n' +
+                   '</gpx>';
+            return gpx;
+        }
+
+        var ultimaFeatureClicada = null;
+        var ultimaCamadaRotaLabel = null;
+        var ultimaCamadaRotaRef = null;
+
+        function extrairTextoLimpo(htmlLabel) {
+            if (!htmlLabel) return '';
+            var temp = document.createElement('div');
+            temp.innerHTML = String(htmlLabel);
+            return (temp.textContent || temp.innerText || '').trim();
+        }
+
+        function buscarLabelNaArvorePorLayer(alvo, nos) {
+            if (!alvo || !Array.isArray(nos)) return '';
+            for (var i = 0; i < nos.length; i++) {
+                var no = nos[i];
+                if (!no) continue;
+                if (no.layer === alvo) {
+                    var txt = extrairTextoLimpo(no.label);
+                    if (txt) return txt;
+                }
+                if (no.children && no.children.length > 0) {
+                    var filhoTxt = buscarLabelNaArvorePorLayer(alvo, no.children);
+                    if (filhoTxt) return filhoTxt;
+                }
+            }
+            return '';
+        }
+
+        function obterRotuloCamadaRota(layer) {
+            if (!layer) return '';
+            var candidatos = [layer];
+            if (layer._eventParents && typeof layer._eventParents === 'object') {
+                var keys = Object.keys(layer._eventParents);
+                for (var k = 0; k < keys.length; k++) {
+                    candidatos.push(layer._eventParents[keys[k]]);
+                }
+            }
+            if (layer._parent) {
+                candidatos.push(layer._parent);
+            }
+
+            if (typeof overlaysTree !== 'undefined') {
+                for (var c = 0; c < candidatos.length; c++) {
+                    var encontrado = buscarLabelNaArvorePorLayer(candidatos[c], overlaysTree);
+                    if (encontrado) return encontrado;
+                }
+            }
+
+            for (var c2 = 0; c2 < candidatos.length; c2++) {
+                var cand = candidatos[c2];
+                for (var gKey in window) {
+                    if (/^layer_Rota/i.test(gKey) && window[gKey] === cand) {
+                        var matchRota = gKey.match(/^layer_(Rota\d+)/i);
+                        if (matchRota) {
+                            return matchRota[1].replace(/^(Rota)(\d+)$/i, '$1 $2');
+                        }
+                    }
+                }
+            }
+            return '';
+        }
+
+        function resolverNomeRotaParaGPX(feat, camadaLabel, camadaRef) {
+            var props = (feat && feat.properties) ? feat.properties : {};
+            var propCandidates = [props['Nome'], props['nome'], props['ROTA'], props['Rota'], props['Name']];
+            for (var i = 0; i < propCandidates.length; i++) {
+                var val = propCandidates[i];
+                if (val !== null && val !== undefined) {
+                    var s = String(val).trim();
+                    if (s !== '' && s.toLowerCase() !== 'null' && s.toLowerCase() !== 'undefined') {
+                        return s;
+                    }
+                }
+            }
+
+            var labelAtual = String(camadaLabel || '').trim();
+            if (!labelAtual && camadaRef) {
+                labelAtual = obterRotuloCamadaRota(camadaRef);
+            }
+            if (labelAtual) {
+                return labelAtual;
+            }
+
+            var descCandidates = [props['Descrição'], props['Descriçã'], props['descricao'], props['Descricao']];
+            for (var j = 0; j < descCandidates.length; j++) {
+                var d = descCandidates[j];
+                if (d !== null && d !== undefined) {
+                    var ds = String(d).trim();
+                    if (ds !== '' && ds.toLowerCase() !== 'null' && ds.toLowerCase() !== 'undefined') {
+                        return ds;
+                    }
+                }
+            }
+
+            return 'rota_geopedal_rg';
+        }
+
+        function baixarGPXDaFeatureAtual() {
+            var feat = ultimaFeatureClicada;
+            if (!feat || !feat.geometry) {
+                alert('Não foi possível localizar os dados desta rota para exportar o GPX.');
+                return;
+            }
+
+            var nomeRota = resolverNomeRotaParaGPX(feat, ultimaCamadaRotaLabel, ultimaCamadaRotaRef);
+            var gpxConteudo = gerarGPXString(feat, nomeRota);
+            var blob = new Blob([gpxConteudo], { type: 'application/gpx+xml;charset=utf-8' });
+            var urlBlob = URL.createObjectURL(blob);
+
+            var slugNome = String(nomeRota)
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '_')
+                .replace(/^_|_$/g, '') || 'rota_geopedal_rg';
+
+            var link = document.createElement('a');
+            link.href = urlBlob;
+            link.download = slugNome + '.gpx';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(function() { URL.revokeObjectURL(urlBlob); }, 1000);
+        }
+
+        /* --- FUNÇÃO UNIFICADA PARA POPUPS DE ROTAS (linhas) --- */
+        function pop_RotaGeral(feature, layer, comBotaoGoogleMaps) {
+            var props = feature.properties || {};
+            
+            var rawDesc = props['Descrição'] ?? props['Descriçã'] ?? props['descricao'] ?? 
+                          props['Descricao'] ?? props['Nome'] ?? props['nome'] ?? 
+                          props['ROTA'] ?? props['Rota'] ?? props['Name'] ?? '';
+            
+            var descClean = String(rawDesc).trim();
+            var descricaoText = (descClean !== '' && descClean !== 'null' && descClean !== 'undefined') ? descClean : 'Rota sem descrição';
+            
+            var rawDist = props['Dist'] ?? props['Distância'] ?? props['distância'] ?? props['dist'] ?? '';
+            var distClean = String(rawDist).trim();
+            var distanciaText = '';
+            if (distClean !== '' && distClean !== 'null' && distClean !== 'undefined') {
+                if (/km/i.test(distClean)) {
+                    distanciaText = distClean;
+                } else {
+                    distanciaText = distClean + ' km';
+                }
+            }
+
+            var popupContent = '<table style="width: 240px;">\
+                    <tr>\
+                        <td colspan="2" style="font-size: 12px; font-weight: bold; color: #2c3e50; padding-bottom: 4px;"><b>Rota:</b> ' + autolinker.link(String(descricaoText)) + '</td>\
+                    </tr>\
+                    ' + (distanciaText ? '<tr>\
+                        <td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 2px;"><b>Distância:</b> ' + autolinker.link(distanciaText) + '</td>\
+                    </tr>' : '') + '\
+                </table>' +
+                (comBotaoGoogleMaps ? '<div style="margin-top: 12px; text-align: center;">' +
+                    '<a href="#" class="btn-gmaps-rota" onclick="return false;">' +
+                    '<i class="fas fa-map-marked-alt" aria-hidden="true"></i> Abrir rota no Google Maps</a>' +
+                    '<button type="button" class="btn-gpx-rota" onclick="baixarGPXDaFeatureAtual();">' +
+                    '<i class="fas fa-download" aria-hidden="true"></i> Baixar trilha (.GPX)</button></div>' : '');
+            
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            if (comBotaoGoogleMaps) {
+                layer._geopedalGmaps = true;
+            }
+            layer.on('popupopen', function(e) {
+                ultimaFeatureClicada = feature;
+                ultimaCamadaRotaRef = layer;
+                ultimaCamadaRotaLabel = obterRotuloCamadaRota(layer);
+                if (!comBotaoGoogleMaps) {
+                    addClassToPopupIfMedia(content, e.popup);
+                    ajustarPopupAposImagem(e.popup);
+                }
+                if (comBotaoGoogleMaps) {
+                    configurarBotaoGoogleMapsPedal(e.popup, 0);
+                }
+            });
+            layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function pop_RotaPedalComGmaps(feature, layer) {
+            pop_RotaGeral(feature, layer, true);
+        }
+
+        /* --- FUNÇÃO ESPECÍFICA PARA CICLO MOBILIDADE (EXIBE A DISTÂNCIA DO QGIS) --- */
+        function pop_CicloMobilidade(feature, layer) {
+            var props = feature.properties || {};
+            
+            var rawDesc = props['Descrição'] ?? props['Descriçã'] ?? props['descricao'] ?? 
+                          props['Descricao'] ?? props['Nome'] ?? props['nome'] ?? '';
+            var descClean = String(rawDesc).trim();
+            var descricaoText = (descClean !== '' && descClean !== 'null' && descClean !== 'undefined') ? descClean : 'Trecho sem descrição';
+            
+            var rawDist = props['Distância'] ?? props['Dist'] ?? props['distância'] ?? props['dist'] ?? '';
+            var distClean = String(rawDist).trim();
+            var distanciaText = (distClean !== '' && distClean !== 'null' && distClean !== 'undefined') ? distClean : '';
+
+            var popupContent = '<table style="width: 240px;">\
+                    <tr>\
+                        <td colspan="2" style="font-size: 12px; font-weight: bold; color: #2c3e50; padding-bottom: 4px;"><b>Trecho:</b> ' + autolinker.link(String(descricaoText)) + '</td>\
+                    </tr>\
+                    ' + (distanciaText ? '<tr>\
+                        <td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 2px;"><b>Distância:</b> ' + autolinker.link(distanciaText) + '</td>\
+                    </tr>' : '') + '\
+                </table>';
+            
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            layer.on('popupopen', function(e) {
+                addClassToPopupIfMedia(content, e.popup);
+            });
+            layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+
+        /* --- CRIAÇÃO DO BOTÃO 'i' (INFORMAÇÃO) NO MAPA --- */
+        var InfoControl = L.Control.extend({
+            options: { position: 'topleft' },
+            onAdd: function (map) {
+                var container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+                var button = L.DomUtil.create('a', 'leaflet-control-info', container);
+                button.innerHTML = 'i';
+                button.href = '#';
+                button.title = 'Sobre o GEOPEDAL RG';
+                
+                L.DomEvent.on(button, 'click', function (e) {
+                    L.DomEvent.stopPropagation(e);
+                    L.DomEvent.preventDefault(e);
+                    document.getElementById('infoModal').style.display = 'flex';
+                });
+                
+                return container;
+            }
+        });
+        map.addControl(new InfoControl());
+
+        /* --- CRIAÇÃO DO BOTÃO 'Clima' NO MAPA E INTEGRAÇÃO METEOROLÓGICA (OPEN-METEO) --- */
+        var ClimaControl = L.Control.extend({
+            options: { position: 'topleft' },
+            onAdd: function (map) {
+                var container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+                var button = L.DomUtil.create('a', 'leaflet-control-clima', container);
+                button.innerHTML = '<span class="clima-icone">⛅</span><span>Clima</span>';
+                button.href = '#';
+                button.title = 'Previsão meteorológica e vento para pedalar';
+
+                L.DomEvent.on(button, 'click', function (e) {
+                    L.DomEvent.stopPropagation(e);
+                    L.DomEvent.preventDefault(e);
+                    abrirModalClima(false);
+                });
+
+                return container;
+            }
+        });
+        map.addControl(new ClimaControl());
+
+        function direcaoVentoTexto(graus) {
+            if (graus === null || graus === undefined || isNaN(graus)) return '--';
+            var dirs = ['Norte (N)', 'Nordeste (NE)', 'Leste (L)', 'Sudeste (SE)', 'Sul (S)', 'Sudoeste (SO)', 'Oeste (O)', 'Noroeste (NO)'];
+            var idx = Math.round(((graus % 360) / 45)) % 8;
+            return dirs[idx] + ' (' + Math.round(graus) + '°)';
+        }
+
+        function descricaoCodigoTempo(code) {
+            var mapa = {
+                0: '☀️ Céu limpo',
+                1: '🌤️ Predominantemente limpo',
+                2: '⛅ Parcialmente nublado',
+                3: '☁️ Nublado',
+                45: '🌫️ Neblina / Nevoeiro',
+                48: '🌫️ Nevoeiro úmido',
+                51: '🌦️ Garoa leve',
+                53: '🌦️ Garoa moderada',
+                55: '🌧️ Garoa intensa',
+                61: '🌧️ Chuva fraca',
+                63: '🌧️ Chuva moderada',
+                65: '🌧️ Chuva forte',
+                71: '🌨️ Precipitação invernal',
+                80: '🌦️ Pancadas leves de chuva',
+                81: '🌧️ Pancadas moderadas',
+                82: '⛈️ Pancadas fortes',
+                95: '⛈️ Trovoadas',
+                96: '⛈️ Trovoadas com granizo',
+                99: '⛈️ Tempestade severa'
+            };
+            return mapa[code] || '🌤️ Condição variável';
+        }
+
+        function renderizarDadosClima(dados, lat, lon, veioDoCache, dataSalvaTexto) {
+            var conteudoEl = document.getElementById('climaConteudo');
+            var avisoEl = document.getElementById('climaOfflineAviso');
+            var coordsEl = document.getElementById('climaCoordsInfo');
+            var windyEl = document.getElementById('linkWindyClima');
+
+            coordsEl.textContent = 'Coordenadas do centro do mapa: ' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ' (Rio Grande / Região)';
+            windyEl.href = 'https://www.windy.com/' + lat.toFixed(3) + '/' + lon.toFixed(3);
+
+            if (veioDoCache) {
+                avisoEl.style.display = 'block';
+                avisoEl.innerHTML = '<b>Modo Offline:</b> Exibindo a última previsão salva no aparelho' + (dataSalvaTexto ? ' em <b>' + dataSalvaTexto + '</b>.' : '.');
+            } else {
+                avisoEl.style.display = 'none';
+            }
+
+            var atual = dados.current || {};
+            var horario = dados.hourly || {};
+
+            var temp = atual.temperature_2m != null ? Math.round(atual.temperature_2m) + ' °C' : '--';
+            var sensacao = atual.apparent_temperature != null ? Math.round(atual.apparent_temperature) + ' °C' : '--';
+            var umidade = atual.relative_humidity_2m != null ? Math.round(atual.relative_humidity_2m) + '%' : '--';
+            var vento = atual.wind_speed_10m != null ? Math.round(atual.wind_speed_10m) + ' km/h' : '--';
+            var rajadas = atual.wind_gusts_10m != null ? Math.round(atual.wind_gusts_10m) + ' km/h' : '--';
+            var dirVento = direcaoVentoTexto(atual.wind_direction_10m);
+            var condicao = descricaoCodigoTempo(atual.weather_code);
+
+            var alertaVento = '';
+            if (atual.wind_speed_10m != null) {
+                if (atual.wind_speed_10m >= 35) {
+                    alertaVento = '<div style="margin-top:8px; padding:6px 9px; background:#fdecea; border-left:3px solid #c0392b; border-radius:4px; font-size:11px; color:#922b21;"><b>Atenção ao vento forte:</b> Rajadas podem exigir esforço extra em trechos abertos e na praia.</div>';
+                } else if (atual.wind_speed_10m >= 22) {
+                    alertaVento = '<div style="margin-top:8px; padding:6px 9px; background:#fef9e7; border-left:3px solid #f39c12; border-radius:4px; font-size:11px; color:#7d6608;"><b>Vento moderado:</b> Considere a direção do vento ao planejar ida e volta.</div>';
+                }
+            }
+
+            var htmlFinal = '' +
+                '<div style="font-size:14px; font-weight:bold; color:#2c3e50; margin-bottom:4px;">' + condicao + '</div>' +
+                '<div class="clima-grid-atual">' +
+                    '<div class="clima-card">' +
+                        '<div class="clima-card-label">Temperatura</div>' +
+                        '<div class="clima-card-val">' + temp + '</div>' +
+                        '<div class="clima-card-sub">Sensação: ' + sensacao + '</div>' +
+                    '</div>' +
+                    '<div class="clima-card">' +
+                        '<div class="clima-card-label">Vento</div>' +
+                        '<div class="clima-card-val">' + vento + '</div>' +
+                        '<div class="clima-card-sub">Rajadas: ' + rajadas + '</div>' +
+                    '</div>' +
+                    '<div class="clima-card">' +
+                        '<div class="clima-card-label">Direção do Vento</div>' +
+                        '<div class="clima-card-val" style="font-size:13px;">' + dirVento + '</div>' +
+                        '<div class="clima-card-sub">De onde o vento sopra</div>' +
+                    '</div>' +
+                    '<div class="clima-card">' +
+                        '<div class="clima-card-label">Umidade Relativa</div>' +
+                        '<div class="clima-card-val">' + umidade + '</div>' +
+                        '<div class="clima-card-sub">Condição atual</div>' +
+                    '</div>' +
+                '</div>' +
+                alertaVento;
+
+            if (Array.isArray(horario.time) && horario.time.length > 0) {
+                var agoraMs = Date.now();
+                var linhasHoras = [];
+                for (var i = 0; i < horario.time.length && linhasHoras.length < 6; i++) {
+                    var tMs = Date.parse(horario.time[i]);
+                    if (!isNaN(tMs) && tMs >= (agoraMs - 3600000)) {
+                        var horaStr = String(horario.time[i]).slice(11, 16);
+                        var tHora = horario.temperature_2m && horario.temperature_2m[i] != null ? Math.round(horario.temperature_2m[i]) + '°C' : '--';
+                        var vHora = horario.wind_speed_10m && horario.wind_speed_10m[i] != null ? Math.round(horario.wind_speed_10m[i]) + ' km/h' : '--';
+                        var cHora = horario.precipitation_probability && horario.precipitation_probability[i] != null ? horario.precipitation_probability[i] + '%' : '--';
+                        linhasHoras.push(
+                            '<tr>' +
+                                '<td><b>' + horaStr + '</b></td>' +
+                                '<td>' + tHora + '</td>' +
+                                '<td>' + vHora + '</td>' +
+                                '<td>' + cHora + '</td>' +
+                            '</tr>'
+                        );
+                    }
+                }
+                if (linhasHoras.length > 0) {
+                    htmlFinal += '' +
+                        '<div style="font-weight:bold; color:#1b4d3e; margin-top:12px; font-size:12px;">🕒 Próximas Horas</div>' +
+                        '<table class="clima-tabela">' +
+                            '<thead><tr><th>Hora</th><th>Temp.</th><th>Vento</th><th>Chuva</th></tr></thead>' +
+                            '<tbody>' + linhasHoras.join('') + '</tbody>' +
+                        '</table>';
+                }
+            }
+
+            conteudoEl.innerHTML = htmlFinal;
+        }
+
+        function abrirModalClima(forcarRefresh) {
+            var modal = document.getElementById('climaModal');
+            var conteudoEl = document.getElementById('climaConteudo');
+            var avisoEl = document.getElementById('climaOfflineAviso');
+            modal.style.display = 'flex';
+
+            var centro = (typeof map !== 'undefined' && map && map.getCenter) ? map.getCenter() : { lat: -32.035, lng: -52.098 };
+            var lat = centro.lat;
+            var lon = centro.lng;
+
+            conteudoEl.innerHTML = 'Buscando previsão atualizada...';
+            avisoEl.style.display = 'none';
+
+            var apiUrl = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(4) +
+                '&longitude=' + lon.toFixed(4) +
+                '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m' +
+                '&hourly=temperature_2m,precipitation_probability,wind_speed_10m' +
+                '&wind_speed_unit=kmh&timezone=America%2FSao_Paulo&forecast_days=2';
+
+            fetch(apiUrl)
+                .then(function(resp) {
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    return resp.json();
+                })
+                .then(function(dados) {
+                    var agoraFormatado = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+                    try {
+                        localStorage.setItem('geopedal_clima_cache', JSON.stringify({
+                            dados: dados,
+                            lat: lat,
+                            lon: lon,
+                            salvoEm: agoraFormatado
+                        }));
+                    } catch (e) {}
+                    renderizarDadosClima(dados, lat, lon, false, agoraFormatado);
+                })
+                .catch(function() {
+                    try {
+                        var salvo = localStorage.getItem('geopedal_clima_cache');
+                        if (salvo) {
+                            var parsed = JSON.parse(salvo);
+                            renderizarDadosClima(parsed.dados, parsed.lat || lat, parsed.lon || lon, true, parsed.salvoEm || '');
+                            return;
+                        }
+                    } catch (e) {}
+                    conteudoEl.innerHTML = '<div style="padding:10px; background:#fdecea; border-radius:6px; color:#922b21;">Sem conexão com a internet e nenhuma previsão salva anteriormente neste aparelho. Conecte-se uma vez para salvar os dados para consulta offline.</div>';
+                });
+        }
+
+        document.getElementById('closeClimaModal').addEventListener('click', function() {
+            document.getElementById('climaModal').style.display = 'none';
+        });
+        document.getElementById('btnFecharClima').addEventListener('click', function() {
+            document.getElementById('climaModal').style.display = 'none';
+        });
+        document.getElementById('btnAtualizarClima').addEventListener('click', function() {
+            abrirModalClima(true);
+        });
+        document.getElementById('climaModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                this.style.display = 'none';
+            }
+        });
+
+        document.getElementById('closeInfoModal').addEventListener('click', function() {
+            document.getElementById('infoModal').style.display = 'none';
+        });
+        document.getElementById('btnGotIt').addEventListener('click', function() {
+            document.getElementById('infoModal').style.display = 'none';
+        });
+        document.getElementById('infoModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                this.style.display = 'none';
+            }
+        });
+
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+            if (bounds_group.getLayers().length) {
+                map.fitBounds(bounds_group.getBounds());
+            }
+        }
+        map.createPane('pane_GoogleHybrid_0');
+        map.getPane('pane_GoogleHybrid_0').style.zIndex = 400;
+        var layer_GoogleHybrid_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+            pane: 'pane_GoogleHybrid_0',
+            opacity: 1.0,
+            attribution: '<a href="https://www.google.at/permissions/geoguidelines/attr-guide.html">Map data ©2015 Google</a>',
+            minZoom: 1,
+            maxZoom: 19,
+            minNativeZoom: 0,
+            maxNativeZoom: 20
+        });
+        layer_GoogleHybrid_0;
+        map.addLayer(layer_GoogleHybrid_0);
+        map.createPane('pane_GoogleSatellite_1');
+        map.getPane('pane_GoogleSatellite_1').style.zIndex = 401;
+        var layer_GoogleSatellite_1 = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+            pane: 'pane_GoogleSatellite_1',
+            opacity: 1.0,
+            attribution: '<a href="https://www.google.at/permissions/geoguidelines/attr-guide.html">Map data ©2015 Google</a>',
+            minZoom: 1,
+            maxZoom: 19,
+            minNativeZoom: 0,
+            maxNativeZoom: 20
+        });
+        layer_GoogleSatellite_1;
+        map.addLayer(layer_GoogleSatellite_1);
+        map.createPane('pane_PERFILALTIMTRICO_2');
+        map.getPane('pane_PERFILALTIMTRICO_2').style.zIndex = 402;
+        var img_PERFILALTIMTRICO_2 = 'data/PERFILALTIMTRICO_2.png';
+        var img_bounds_PERFILALTIMTRICO_2 = [[-32.648894663485805,-52.700989663337346],[-31.769738772969895,-52.06089723295907]];
+        var layer_PERFILALTIMTRICO_2 = new L.imageOverlay(img_PERFILALTIMTRICO_2,
+                                              img_bounds_PERFILALTIMTRICO_2,
+                                              {pane: 'pane_PERFILALTIMTRICO_2'});
+        bounds_group.addLayer(layer_PERFILALTIMTRICO_2);
+
+        function obterCoordenadasPOI(feature, layer) {
+            if (layer && typeof layer.getLatLng === 'function') {
+                var ll = layer.getLatLng();
+                if (ll && ll.lat != null && ll.lng != null) {
+                    return { lat: ll.lat, lng: ll.lng };
+                }
+            }
+            var geom = feature && feature.geometry;
+            if (geom && geom.coordinates) {
+                if (geom.type === 'Point' && Array.isArray(geom.coordinates) && geom.coordinates.length >= 2) {
+                    return { lat: Number(geom.coordinates[1]), lng: Number(geom.coordinates[0]) };
+                }
+            }
+            return null;
+        }
+
+        function blocoBotaoGoogleMapsPOI(feature, layer) {
+            var coords = obterCoordenadasPOI(feature, layer);
+            var latVal = coords ? coords.lat : '';
+            var lngVal = coords ? coords.lng : '';
+            var hrefInicial = urlGoogleMapsPedal(coords, null);
+            return '<div style="margin-top: 10px; text-align: center;">' +
+                '<a href="' + hrefInicial + '" target="_blank" rel="noopener noreferrer" class="btn-gmaps-rota" ' +
+                'onclick="abrirRotaPOINoGoogleMaps(\'' + latVal + '\', \'' + lngVal + '\', this); return false;">' +
+                '<i class="fas fa-map-marked-alt" aria-hidden="true"></i> Abrir rota no Google Maps</a></div>';
+        }
+
+        function atualizarBotaoPOINoPopup(popup, feature, layer, tentativa) {
+            tentativa = tentativa || 0;
+            var popupEl = popup && popup.getElement ? popup.getElement() : null;
+            if (!popupEl && tentativa < 8) {
+                setTimeout(function() {
+                    atualizarBotaoPOINoPopup(popup, feature, layer, tentativa + 1);
+                }, 40);
+                return;
+            }
+            if (!popupEl) return;
+            var btn = popupEl.querySelector('.btn-gmaps-rota');
+            if (!btn) return;
+            var coords = obterCoordenadasPOI(feature, layer) || (popup.getLatLng ? popup.getLatLng() : null);
+            var latVal = (coords && coords.lat != null) ? coords.lat : '';
+            var lngVal = (coords && coords.lng != null) ? coords.lng : '';
+            btn.setAttribute('href', urlGoogleMapsPedal(coords, null));
+            btn.setAttribute('target', '_blank');
+            btn.setAttribute('rel', 'noopener noreferrer');
+            btn.setAttribute('onclick', "abrirRotaPOINoGoogleMaps('" + latVal + "', '" + lngVal + "', this); return false;");
+        }
+
+        /* --- POPUPS DE ATRAÇÕES RURAIS E URBANAS --- */
+        function pop_AtraesRurais_3(feature, layer) {
+            var props = feature.properties || {};
+            var nomeLocal = props['Nome'] ?? props['nome'] ?? '';
+            var endereco = props['Endereco'] ?? props['Endereço'] ?? props['endereco'] ?? '';
+            var descricao = props['Descrição'] ?? props['Descriçã'] ?? props['descricao'] ?? props['Descrio'] ?? '';
+            var imgSlug = String(props['ID'] ?? props['id'] ?? slugify(nomeLocal)).trim();
+            
+            var popupContent = '<table style="width: 240px;">\
+                    <tr><td colspan="2" style="font-size: 13px; font-weight: bold; color: #2c3e50; padding-bottom: 4px;">' + autolinker.link(String(nomeLocal)) + '</td></tr>\
+                    ' + (endereco ? '<tr><td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 4px;"><b>Endereço:</b> ' + autolinker.link(String(endereco)) + '</td></tr>' : '') + '\
+                    ' + (descricao ? '<tr><td colspan="2" style="font-size: 11px; color: #444; padding-bottom: 6px;"><b>Descrição:</b> ' + autolinker.link(String(descricao)) + '</td></tr>' : '') + '\
+                    <tr><td colspan="2" style="text-align: center; padding-top: 4px;"><img src="images/' + imgSlug + '.jpg" style="width: 100%; height: 130px; object-fit: cover; border-radius: 4px;" onerror="handleImageError(this, \'' + imgSlug + '\')"></td></tr>\
+                </table>' + blocoBotaoGoogleMapsPOI(feature, layer);
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            layer.on('popupopen', function(e) {
+                addClassToPopupIfMedia(content, e.popup);
+                ajustarPopupAposImagem(e.popup);
+                atualizarBotaoPOINoPopup(e.popup, feature, layer, 0);
+            });
+            layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function pop_AtraesUrbanas_4(feature, layer) {
+            var props = feature.properties || {};
+            var nomeLocal = props['Nome'] ?? props['nome'] ?? '';
+            var endereco = props['Endereco'] ?? props['Endereço'] ?? props['endereco'] ?? '';
+            var descricao = props['Descrição'] ?? props['Descriçã'] ?? props['descricao'] ?? props['Descrio'] ?? '';
+            var imgSlug = String(props['ID'] ?? props['id'] ?? slugify(nomeLocal)).trim();
+            
+            var popupContent = '<table style="width: 240px;">\
+                    <tr><td colspan="2" style="font-size: 13px; font-weight: bold; color: #2c3e50; padding-bottom: 4px;">' + autolinker.link(String(nomeLocal)) + '</td></tr>\
+                    ' + (endereco ? '<tr><td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 4px;"><b>Endereço:</b> ' + autolinker.link(String(endereco)) + '</td></tr>' : '') + '\
+                    ' + (descricao ? '<tr><td colspan="2" style="font-size: 11px; color: #444; padding-bottom: 6px;"><b>Descrição:</b> ' + autolinker.link(String(descricao)) + '</td></tr>' : '') + '\
+                    <tr><td colspan="2" style="text-align: center; padding-top: 4px;"><img src="images/' + imgSlug + '.jpg" style="width: 100%; height: 130px; object-fit: cover; border-radius: 4px;" onerror="handleImageError(this, \'' + imgSlug + '\')"></td></tr>\
+                </table>' + blocoBotaoGoogleMapsPOI(feature, layer);
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            layer.on('popupopen', function(e) {
+                addClassToPopupIfMedia(content, e.popup);
+                ajustarPopupAposImagem(e.popup);
+                atualizarBotaoPOINoPopup(e.popup, feature, layer, 0);
+            });
+            layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        /* --- POPUP DE LOJAS E OFICINAS --- */
+        function pop_LojasOficinas_5(feature, layer) {
+            var props = feature.properties || {};
+            
+            var nomeLocal = props['Nome'] ?? props['nome'] ?? '';
+            var endereco = props['Endereco'] ?? props['Endereço'] ?? props['endereco'] ?? '';
+            var contato = props['Contato'] ?? props['contato'] ?? props['Telefone'] ?? props['telefone'] ?? '';
+            var redeSocial = props['Rede_Social'] ?? props['RedeSocial'] ?? props['rede_social'] ?? props['Instagram'] ?? props['instagram'] ?? '';
+            
+            var descricao = '';
+            for (var key in props) {
+                if (key.toLowerCase().indexOf('desc') === 0) {
+                    if (props[key] !== null && props[key] !== undefined && String(props[key]).trim() !== '') {
+                        descricao = props[key];
+                        break;
+                    }
+                }
+            }
+            
+            var imgSlug = String(props['ID'] ?? props['id'] ?? slugify(nomeLocal)).trim();
+
+            var popupContent = '<table style="width: 240px;">\
+                    <tr><td colspan="2" style="font-size: 13px; font-weight: bold; color: #2c3e50; padding-bottom: 4px;">' + autolinker.link(String(nomeLocal)) + '</td></tr>\
+                    ' + (endereco ? '<tr><td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 3px;"><b>Endereço:</b> ' + autolinker.link(String(endereco)) + '</td></tr>' : '') + '\
+                    ' + (contato ? '<tr><td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 3px;"><b>Contato:</b> ' + autolinker.link(String(contato)) + '</td></tr>' : '') + '\
+                    ' + (redeSocial ? '<tr><td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 3px;"><b>Rede Social:</b> ' + autolinker.link(String(redeSocial)) + '</td></tr>' : '') + '\
+                    ' + (descricao ? '<tr><td colspan="2" style="font-size: 11px; color: #444; padding-bottom: 6px;"><b>Descrição:</b> ' + autolinker.link(String(descricao)) + '</td></tr>' : '') + '\
+                    <tr><td colspan="2" style="text-align: center; padding-top: 4px;"><img src="images/' + imgSlug + '.jpg" style="width: 100%; height: 130px; object-fit: cover; border-radius: 4px;" onerror="handleImageError(this, \'' + imgSlug + '\')"></td></tr>\
+                </table>' + blocoBotaoGoogleMapsPOI(feature, layer);
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            layer.on('popupopen', function(e) {
+                addClassToPopupIfMedia(content, e.popup);
+                ajustarPopupAposImagem(e.popup);
+                atualizarBotaoPOINoPopup(e.popup, feature, layer, 0);
+            });
+            layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function pop_SeguranaEmergncia_6(feature, layer) {
+            var props = feature.properties || {};
+            var nomeLocal = props['Nome'] ?? props['nome'] ?? '';
+            var endereco = props['Endereco'] ?? props['Endereço'] ?? props['endereco'] ?? '';
+            var contato = props['Contato'] ?? props['contato'] ?? props['Telefone'] ?? '';
+
+            var popupContent = '<table style="width: 240px;">\
+                    <tr><td colspan="2" style="font-size: 13px; font-weight: bold; color: #2c3e50; padding-bottom: 4px;">' + autolinker.link(String(nomeLocal)) + '</td></tr>\
+                    ' + (endereco ? '<tr><td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 3px;"><b>Endereço:</b> ' + autolinker.link(String(endereco)) + '</td></tr>' : '') + '\
+                    ' + (contato ? '<tr><td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 3px;"><b>Contato:</b> ' + autolinker.link(String(contato)) + '</td></tr>' : '') + '\
+                </table>' + blocoBotaoGoogleMapsPOI(feature, layer);
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            layer.on('popupopen', function(e) {
+                atualizarBotaoPOINoPopup(e.popup, feature, layer, 0);
+            });
+            layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        /* --- FUNÇÃO AUXILIAR PARA CRIAR ÍCONES DE POI (28px - ÁREA DE TOQUE CONFORTÁVEL) --- */
+        function criarIconePOI(iconClass, corFundo) {
+            return L.divIcon({
+                className: 'custom-poi-marker',
+                html: '<div style="background-color: ' + corFundo + '; color: white; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.3); font-size: 12px; border: 2px solid white;"><i class="' + iconClass + '"></i></div>',
+                iconSize: [28, 28],
+                iconAnchor: [14, 14]
+            });
+        }
+
+        /* --- 1. ATRAÇÕES RURAIS (Câmera Verde) --- */
+        map.createPane('pane_AtraesRurais_3');
+        map.getPane('pane_AtraesRurais_3').style.zIndex = 403;
+        var layer_AtraesRurais_3 = new L.geoJson(json_AtraesRurais_3, {
+            attribution: '', interactive: true, pane: 'pane_AtraesRurais_3', onEachFeature: pop_AtraesRurais_3,
+            pointToLayer: function (feature, latlng) {
+                return L.marker(latlng, { icon: criarIconePOI('fas fa-camera', '#27ae60') });
+            },
+        });
+        bounds_group.addLayer(layer_AtraesRurais_3);
+
+        /* --- 2. ATRAÇÕES URBANAS (Câmera Azul) --- */
+        map.createPane('pane_AtraesUrbanas_4');
+        map.getPane('pane_AtraesUrbanas_4').style.zIndex = 404;
+        var layer_AtraesUrbanas_4 = new L.geoJson(json_AtraesUrbanas_4, {
+            attribution: '', interactive: true, pane: 'pane_AtraesUrbanas_4', onEachFeature: pop_AtraesUrbanas_4,
+            pointToLayer: function (feature, latlng) {
+                return L.marker(latlng, { icon: criarIconePOI('fas fa-camera', '#2980b9') });
+            },
+        });
+        bounds_group.addLayer(layer_AtraesUrbanas_4);
+
+        /* --- 3. LOJAS / OFICINAS (Chave Inglesa Grafite) --- */
+        map.createPane('pane_LojasOficinas_5');
+        map.getPane('pane_LojasOficinas_5').style.zIndex = 405;
+        var layer_LojasOficinas_5 = new L.geoJson(json_LojasOficinas_5, {
+            attribution: '', interactive: true, pane: 'pane_LojasOficinas_5', onEachFeature: pop_LojasOficinas_5,
+            pointToLayer: function (feature, latlng) {
+                return L.marker(latlng, { icon: criarIconePOI('fas fa-wrench', '#34495e') });
+            },
+        });
+        bounds_group.addLayer(layer_LojasOficinas_5);
+
+        /* --- 4. SEGURANÇA / EMERGÊNCIA (Escudo Vermelho) --- */
+        map.createPane('pane_SeguranaEmergncia_6');
+        map.getPane('pane_SeguranaEmergncia_6').style.zIndex = 406;
+        var layer_SeguranaEmergncia_6 = new L.geoJson(json_SeguranaEmergncia_6, {
+            attribution: '', interactive: true, pane: 'pane_SeguranaEmergncia_6', onEachFeature: pop_SeguranaEmergncia_6,
+            pointToLayer: function (feature, latlng) {
+                return L.marker(latlng, { icon: criarIconePOI('fas fa-shield-alt', '#c0392b') });
+            },
+        });
+        bounds_group.addLayer(layer_SeguranaEmergncia_6);
+
+        /* --- CAMADAS DE CICLO MOBILIDADE (Visual fino + área de toque invisível de 18px) --- */
+        var layer_COMPARTILHADO_7 = new L.geoJson.multiStyle(json_COMPARTILHADO_7, { 
+            attribution: '', interactive: true, onEachFeature: pop_CicloMobilidade, 
+            styles: [
+                function() { return {pane: 'pane_COMPARTILHADO_7', opacity: 0.01, color: 'rgba(243,253,2,1.0)', weight: 18.0}; },
+                function() { return {pane: 'pane_COMPARTILHADO_7', opacity: 1, color: 'rgba(243,253,2,1.0)', weight: 5.0}; }
+            ]
+        });
+        map.createPane('pane_COMPARTILHADO_7'); map.getPane('pane_COMPARTILHADO_7').style.zIndex = 407; bounds_group.addLayer(layer_COMPARTILHADO_7);
+
+        var layer_CICLOVIAS_8 = new L.geoJson.multiStyle(json_CICLOVIAS_8, { 
+            attribution: '', interactive: true, onEachFeature: pop_CicloMobilidade, 
+            styles: [
+                function() { return {pane: 'pane_CICLOVIAS_8', opacity: 0.01, color: 'rgba(251,110,2,1.0)', weight: 18.0}; },
+                function() { return {pane: 'pane_CICLOVIAS_8', opacity: 1, color: 'rgba(251,110,2,1.0)', weight: 5.0}; }
+            ]
+        });
+        map.createPane('pane_CICLOVIAS_8'); map.getPane('pane_CICLOVIAS_8').style.zIndex = 408; bounds_group.addLayer(layer_CICLOVIAS_8);
+
+        var layer_CICLOFAIXAS_9 = new L.geoJson.multiStyle(json_CICLOFAIXAS_9, { 
+            attribution: '', interactive: true, onEachFeature: pop_CicloMobilidade, 
+            styles: [
+                function() { return {pane: 'pane_CICLOFAIXAS_9', opacity: 0.01, color: 'rgba(150,252,27,1.0)', weight: 18.0}; },
+                function() { return {pane: 'pane_CICLOFAIXAS_9', opacity: 1, color: 'rgba(150,252,27,1.0)', weight: 5.0}; }
+            ]
+        });
+        map.createPane('pane_CICLOFAIXAS_9'); map.getPane('pane_CICLOFAIXAS_9').style.zIndex = 409; bounds_group.addLayer(layer_CICLOFAIXAS_9);
+
+        // Pistas BMX com Preenchimento Laranja e Borda Escura + Rótulos Discretos
+        function pop_PistasBMXDIRTYPARK_10(feature, layer) {
+            var props = feature.properties || {};
+            var nomeLocal = props['Estilo'] ?? props['Nome'] ?? props['nome'] ?? 'Pista BMX';
+            var endereco = props['Endereco'] ?? props['Endereço'] ?? props['endereco'] ?? '';
+            var descricao = props['Decrição'] ?? props['Descrição'] ?? props['Descriçã'] ?? props['descricao'] ?? props['Descricao'] ?? '';
+            var imgSlug = String(props['ID'] ?? props['id'] ?? '').trim();
+            
+            var popupContent = '<table style="width: 240px;">\
+                    <tr><td colspan="2" style="font-size: 13px; font-weight: bold; color: #2c3e50; padding-bottom: 4px;">' + autolinker.link(String(nomeLocal)) + '</td></tr>\
+                    ' + (endereco ? '<tr><td colspan="2" style="font-size: 11px; color: #555; padding-bottom: 3px;"><b>Endereço:</b> ' + autolinker.link(String(endereco)) + '</td></tr>' : '') + '\
+                    ' + (descricao ? '<tr><td colspan="2" style="font-size: 11px; color: #444; padding-bottom: 6px;"><b>Descrição:</b> ' + autolinker.link(String(descricao)) + '</td></tr>' : '') + '\
+                    ' + (imgSlug ? '<tr><td colspan="2" style="text-align: center;"><img src="images/' + imgSlug + '.jpg" style="width: 100%; height: 130px; object-fit: cover; border-radius: 4px;" onerror="handleImageError(this, \'' + imgSlug + '\')"></td></tr>' : '') + '\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            layer.bindPopup(content, { maxHeight: 400 });
+
+            // Rótulo Permanente
+            if (nomeLocal) {
+                layer.bindTooltip(nomeLocal, {permanent: true, direction: 'center', className: 'leaflet-tooltip-own'});
+            }
+        }
+        var layer_PistasBMXDIRTYPARK_10 = new L.geoJson.multiStyle(json_PistasBMXDIRTYPARK_10, {
+            attribution: '', interactive: true, onEachFeature: pop_PistasBMXDIRTYPARK_10,
+            styles: [
+                function() { return {pane: 'pane_PistasBMXDIRTYPARK_10', color: 'rgba(35,35,35,0.0)', weight: 1.0, fill: true, fillColor: 'rgba(251,152,8,1.0)'}; },
+                function() { return {pane: 'pane_PistasBMXDIRTYPARK_10', color: 'rgba(211,84,0,1.0)', weight: 2.0, fill: false}; }
+            ]
+        });
+        map.createPane('pane_PistasBMXDIRTYPARK_10'); map.getPane('pane_PistasBMXDIRTYPARK_10').style.zIndex = 410; bounds_group.addLayer(layer_PistasBMXDIRTYPARK_10);
+
+        // Cicloviagens e Rotas (Visual fino + área de toque invisível de 18px)
+        var layer_CassinoxBarraChuFaixalitornea_11 = new L.geoJson.multiStyle(json_CassinoxBarraChuFaixalitornea_11, { attribution: '', interactive: true, onEachFeature: pop_RotaPedalComGmaps, styles: [function() { return {pane: 'pane_CassinoxBarraChuFaixalitornea_11', opacity: 0.01, color: 'rgba(7,239,252,1.0)', weight: 18.0}; }, function() { return {pane: 'pane_CassinoxBarraChuFaixalitornea_11', color: 'rgba(7,239,252,1.0)', weight: 4.0}; }, function() { return {pane: 'pane_CassinoxBarraChuFaixalitornea_11', color: 'rgba(243,253,2,1.0)', weight: 4.0}; }] });
+        map.createPane('pane_CassinoxBarraChuFaixalitornea_11'); map.getPane('pane_CassinoxBarraChuFaixalitornea_11').style.zIndex = 411; bounds_group.addLayer(layer_CassinoxBarraChuFaixalitornea_11);
+
+        var layer_VoltaLagunadosPatos_12 = new L.geoJson.multiStyle(json_VoltaLagunadosPatos_12, { attribution: '', interactive: true, onEachFeature: pop_RotaPedalComGmaps, styles: [function() { return {pane: 'pane_VoltaLagunadosPatos_12', opacity: 0.01, color: 'rgba(7,239,252,1.0)', weight: 18.0}; }, function() { return {pane: 'pane_VoltaLagunadosPatos_12', color: 'rgba(7,239,252,1.0)', weight: 4.0}; }, function() { return {pane: 'pane_VoltaLagunadosPatos_12', color: 'rgba(243,253,2,1.0)', weight: 4.0}; }] });
+        map.createPane('pane_VoltaLagunadosPatos_12'); map.getPane('pane_VoltaLagunadosPatos_12').style.zIndex = 412; bounds_group.addLayer(layer_VoltaLagunadosPatos_12);
+
+        var layer_VoltaLagoaMirim_13 = new L.geoJson.multiStyle(json_VoltaLagoaMirim_13, { attribution: '', interactive: true, onEachFeature: pop_RotaPedalComGmaps, styles: [function() { return {pane: 'pane_VoltaLagoaMirim_13', opacity: 0.01, color: 'rgba(7,239,252,1.0)', weight: 18.0}; }, function() { return {pane: 'pane_VoltaLagoaMirim_13', color: 'rgba(7,239,252,1.0)', weight: 4.0}; }, function() { return {pane: 'pane_VoltaLagoaMirim_13', color: 'rgba(243,253,2,1.0)', weight: 4.0}; }] });
+        map.createPane('pane_VoltaLagoaMirim_13'); map.getPane('pane_VoltaLagoaMirim_13').style.zIndex = 413; bounds_group.addLayer(layer_VoltaLagoaMirim_13);
+
+        // Velódromos com Preenchimento Laranja e Borda Escura + Rótulos Discretos
+        function pop_Veldromos_14(feature, layer) {
+            var props = feature.properties || {};
+            var nomeLocal = props['Velódromo'] ?? props['Nome'] ?? props['nome'] ?? '';
+            var descricao = props['Descriçã'] ?? props['Descrição'] ?? props['descricao'] ?? '';
+            var imgSlug = slugify(nomeLocal);
+            var popupContent = '<table style="width: 240px;">\
+                    <tr><td colspan="2" style="font-size: 13px; font-weight: bold; color: #2c3e50; padding-bottom: 4px;">' + autolinker.link(String(nomeLocal)) + '</td></tr>\
+                    ' + (descricao ? '<tr><td colspan="2" style="font-size: 11px; color: #444; padding-bottom: 6px;"><b>Descrição:</b> ' + autolinker.link(String(descricao)) + '</td></tr>' : '') + '\
+                    <tr><td colspan="2" style="text-align: center;"><img src="images/' + imgSlug + '.jpg" style="width: 100%; height: 130px; object-fit: cover; border-radius: 4px;" onerror="handleImageError(this, \'' + imgSlug + '\')"></td></tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            layer.bindPopup(content, { maxHeight: 400 });
+
+            // Rótulo Permanente
+            if (nomeLocal) {
+                layer.bindTooltip(nomeLocal, {permanent: true, direction: 'center', className: 'leaflet-tooltip-own'});
+            }
+        }
+        var layer_Veldromos_14 = new L.geoJson.multiStyle(json_Veldromos_14, {
+            attribution: '', interactive: true, onEachFeature: pop_Veldromos_14,
+            styles: [
+                function() { return {pane: 'pane_Veldromos_14', color: 'rgba(35,35,35,0.0)', weight: 1.0, fill: true, fillColor: 'rgba(251,152,8,1.0)'}; },
+                function() { return {pane: 'pane_Veldromos_14', color: 'rgba(211,84,0,1.0)', weight: 2.0, fill: false}; }
+            ]
+        });
+        map.createPane('pane_Veldromos_14'); map.getPane('pane_Veldromos_14').style.zIndex = 414; bounds_group.addLayer(layer_Veldromos_14);
+
+        var layer_RedeViriaPavimentada_15 = new L.geoJson.multiStyle(json_RedeViriaPavimentada_15, { attribution: '', interactive: false, styles: [function() { return {pane: 'pane_RedeViriaPavimentada_15', color: 'rgba(0,0,0,1.0)', weight: 8.0}; }, function() { return {pane: 'pane_RedeViriaPavimentada_15', color: 'rgba(255,227,14,1.0)', weight: 1.0}; }] });
+        map.createPane('pane_RedeViriaPavimentada_15'); map.getPane('pane_RedeViriaPavimentada_15').style.zIndex = 415; bounds_group.addLayer(layer_RedeViriaPavimentada_15);
+
+        // Criando todas as camadas de rotas (16 até 44) com trilha invisível de 18px + linha visível de 5px
+        var rotasConfigs = [
+            { layer: 'layer_Rota5MTBGRAVEL_16', json: json_Rota5MTBGRAVEL_16, color: 'rgba(255,0,249,1.0)', z: 416 },
+            { layer: 'layer_Rota4MTBGRAVEL_17', json: json_Rota4MTBGRAVEL_17, color: 'rgba(7,239,252,1.0)', z: 417 },
+            { layer: 'layer_Rota3MTBGRAVEL_18', json: json_Rota3MTBGRAVEL_18, color: 'rgba(243,253,2,1.0)', z: 418 },
+            { layer: 'layer_Rota2MTBGRAVEL_19', json: json_Rota2MTBGRAVEL_19, color: 'rgba(251,110,2,1.0)', z: 419 },
+            { layer: 'layer_Rota1MTBGRAVEL_20', json: json_Rota1MTBGRAVEL_20, color: 'rgba(150,252,27,1.0)', z: 420 },
+            { layer: 'layer_Rota5MTBGRAVEL_21', json: json_Rota5MTBGRAVEL_21, color: 'rgba(255,0,249,1.0)', z: 421 },
+            { layer: 'layer_Rota4MTBGRAVEL_22', json: json_Rota4MTBGRAVEL_22, color: 'rgba(7,239,252,1.0)', z: 422 },
+            { layer: 'layer_Rota3MTBGRAVELROAD_23', json: json_Rota3MTBGRAVELROAD_23, color: 'rgba(243,253,2,1.0)', z: 423 },
+            { layer: 'layer_Rota2MTBGRAVELROAD_24', json: json_Rota2MTBGRAVELROAD_24, color: 'rgba(251,110,2,1.0)', z: 424 },
+            { layer: 'layer_Rota1MTBGRAVEL_25', json: json_Rota1MTBGRAVEL_25, color: 'rgba(150,252,27,1.0)', z: 425 },
+            { layer: 'layer_Rota6MTBGRAVELROAD_26', json: json_Rota6MTBGRAVELROAD_26, color: 'rgba(6,7,251,1.0)', z: 426 },
+            { layer: 'layer_Rota5MTBGRAVEL_27', json: json_Rota5MTBGRAVEL_27, color: 'rgba(255,0,249,1.0)', z: 427 },
+            { layer: 'layer_Rota4MTBGRAVELROAD_28', json: json_Rota4MTBGRAVELROAD_28, color: 'rgba(7,239,252,1.0)', z: 428 },
+            { layer: 'layer_Rota3MTBGRAVELROAD_29', json: json_Rota3MTBGRAVELROAD_29, color: 'rgba(243,253,2,1.0)', z: 429 },
+            { layer: 'layer_Rota2MTBGRAVEL_30', json: json_Rota2MTBGRAVEL_30, color: 'rgba(251,110,2,1.0)', z: 430 },
+            { layer: 'layer_Rota1MTBGRAVEL_31', json: json_Rota1MTBGRAVEL_31, color: 'rgba(150,252,27,1.0)', z: 431 },
+            { layer: 'layer_Rota7MTBGRAVEL_32', json: json_Rota7MTBGRAVEL_32, color: 'rgba(255,255,255,1.0)', z: 432 },
+            { layer: 'layer_Rota6MTBGRAVEL_33', json: json_Rota6MTBGRAVEL_33, color: 'rgba(6,7,251,1.0)', z: 433 },
+            { layer: 'layer_Rota5MTBGRAVEL_34', json: json_Rota5MTBGRAVEL_34, color: 'rgba(255,0,249,1.0)', z: 434 },
+            { layer: 'layer_Rota4MTBGRAVEL_35', json: json_Rota4MTBGRAVEL_35, color: 'rgba(7,239,252,1.0)', z: 435 },
+            { layer: 'layer_Rota3MTBGRAVEL_36', json: json_Rota3MTBGRAVEL_36, color: 'rgba(243,253,2,1.0)', z: 436 },
+            { layer: 'layer_Rota2MTBGRAVELROAD_37', json: json_Rota2MTBGRAVELROAD_37, color: 'rgba(251,110,2,1.0)', z: 437 },
+            { layer: 'layer_Rota1MTBGRAVEL_38', json: json_Rota1MTBGRAVEL_38, color: 'rgba(150,252,27,1.0)', z: 438 },
+            { layer: 'layer_Rota6_39', json: json_Rota6_39, color: 'rgba(6,7,251,1.0)', z: 439 },
+            { layer: 'layer_Rota5_40', json: json_Rota5_40, color: 'rgba(255,0,249,1.0)', z: 440 },
+            { layer: 'layer_Rota4_41', json: json_Rota4_41, color: 'rgba(7,239,252,1.0)', z: 441 },
+            { layer: 'layer_Rota3_42', json: json_Rota3_42, color: 'rgba(243,253,2,1.0)', z: 442 },
+            { layer: 'layer_Rota2_43', json: json_Rota2_43, color: 'rgba(251,110,2,1.0)', z: 443 },
+            { layer: 'layer_Rota1_44', json: json_Rota1_44, color: 'rgba(150,252,27,1.0)', z: 444 }
+        ];
+
+        var rotasLayers = {};
+        rotasConfigs.forEach(function(cfg) {
+            map.createPane('pane_' + cfg.layer);
+            map.getPane('pane_' + cfg.layer).style.zIndex = cfg.z;
+            map.getPane('pane_' + cfg.layer).style['mix-blend-mode'] = 'normal';
+            
+            var l = new L.geoJson.multiStyle(cfg.json, {
+                attribution: '',
+                interactive: true,
+                pane: 'pane_' + cfg.layer,
+                onEachFeature: pop_RotaPedalComGmaps,
+                styles: [
+                    function() {
+                        return {
+                            pane: 'pane_' + cfg.layer,
+                            opacity: 0.01,
+                            color: cfg.color,
+                            weight: 18.0,
+                            fillOpacity: 0,
+                            interactive: true
+                        };
+                    },
+                    function() {
+                        return {
+                            pane: 'pane_' + cfg.layer,
+                            opacity: 1,
+                            color: cfg.color,
+                            weight: 5.0,
+                            fillOpacity: 0,
+                            interactive: true
+                        };
+                    }
+                ]
+            });
+            bounds_group.addLayer(l);
+            rotasLayers[cfg.layer] = l;
+        });
+
+        var layer_Rota5MTBGRAVEL_16 = rotasLayers['layer_Rota5MTBGRAVEL_16'];
+        var layer_Rota4MTBGRAVEL_17 = rotasLayers['layer_Rota4MTBGRAVEL_17'];
+        var layer_Rota3MTBGRAVEL_18 = rotasLayers['layer_Rota3MTBGRAVEL_18'];
+        var layer_Rota2MTBGRAVEL_19 = rotasLayers['layer_Rota2MTBGRAVEL_19'];
+        var layer_Rota1MTBGRAVEL_20 = rotasLayers['layer_Rota1MTBGRAVEL_20'];
+        var layer_Rota5MTBGRAVEL_21 = rotasLayers['layer_Rota5MTBGRAVEL_21'];
+        var layer_Rota4MTBGRAVEL_22 = rotasLayers['layer_Rota4MTBGRAVEL_22'];
+        var layer_Rota3MTBGRAVELROAD_23 = rotasLayers['layer_Rota3MTBGRAVELROAD_23'];
+        var layer_Rota2MTBGRAVELROAD_24 = rotasLayers['layer_Rota2MTBGRAVELROAD_24'];
+        var layer_Rota1MTBGRAVEL_25 = rotasLayers['layer_Rota1MTBGRAVEL_25'];
+        var layer_Rota6MTBGRAVELROAD_26 = rotasLayers['layer_Rota6MTBGRAVELROAD_26'];
+        var layer_Rota5MTBGRAVEL_27 = rotasLayers['layer_Rota5MTBGRAVEL_27'];
+        var layer_Rota4MTBGRAVELROAD_28 = rotasLayers['layer_Rota4MTBGRAVELROAD_28'];
+        var layer_Rota3MTBGRAVELROAD_29 = rotasLayers['layer_Rota3MTBGRAVELROAD_29'];
+        var layer_Rota2MTBGRAVEL_30 = rotasLayers['layer_Rota2MTBGRAVEL_30'];
+        var layer_Rota1MTBGRAVEL_31 = rotasLayers['layer_Rota1MTBGRAVEL_31'];
+        var layer_Rota7MTBGRAVEL_32 = rotasLayers['layer_Rota7MTBGRAVEL_32'];
+        var layer_Rota6MTBGRAVEL_33 = rotasLayers['layer_Rota6MTBGRAVEL_33'];
+        var layer_Rota5MTBGRAVEL_34 = rotasLayers['layer_Rota5MTBGRAVEL_34'];
+        var layer_Rota4MTBGRAVEL_35 = rotasLayers['layer_Rota4MTBGRAVEL_35'];
+        var layer_Rota3MTBGRAVEL_36 = rotasLayers['layer_Rota3MTBGRAVEL_36'];
+        var layer_Rota2MTBGRAVELROAD_37 = rotasLayers['layer_Rota2MTBGRAVELROAD_37'];
+        var layer_Rota1MTBGRAVEL_38 = rotasLayers['layer_Rota1MTBGRAVEL_38'];
+        var layer_Rota6_39 = rotasLayers['layer_Rota6_39'];
+        var layer_Rota5_40 = rotasLayers['layer_Rota5_40'];
+        var layer_Rota4_41 = rotasLayers['layer_Rota4_41'];
+        var layer_Rota3_42 = rotasLayers['layer_Rota3_42'];
+        var layer_Rota2_43 = rotasLayers['layer_Rota2_43'];
+        var layer_Rota1_44 = rotasLayers['layer_Rota1_44'];
+
+        const url = {"Nominatim OSM": "https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&",
+        "France BAN": "https://api-adresse.data.gouv.fr/search/?"}
+        var photonControl = L.control.photon({
+            url: url["Nominatim OSM"],
+            feedbackLabel: '',
+            position: 'topleft',
+            includePosition: true,
+            initial: true,
+        }).addTo(map);
+        photonControl._container.childNodes[0].style.borderRadius="10px"
+        var x = null;
+        var marker = null;
+        var z = null;
+        photonControl.on('selected', function(e) {
+            if (x != null) {
+                map.removeLayer(obj3.marker);
+                map.removeLayer(x);
+            }
+            obj2.gcd = e.choice;
+            x = L.geoJSON(obj2.gcd).addTo(map);
+            var label = typeof obj2.gcd.properties.label === 'undefined' ? obj2.gcd.properties.display_name : obj2.gcd.properties.label;
+            obj3.marker = L.marker(x.getLayers()[0].getLatLng()).bindPopup(label).addTo(map);
+            map.setView(x.getLayers()[0].getLatLng(), 17);
+            z = typeof e.choice.properties.label === 'undefined'? e.choice.properties.display_name : e.choice.properties.label;
+            e.target.input.value = z;
+        });
+        var search = document.getElementsByClassName("leaflet-photon leaflet-control")[0];
+        search.classList.add("leaflet-control-search")
+        search.style.display = "flex";
+        search.style.backgroundColor="rgba(255,255,255,0.5)" 
+
+        var button = document.createElement("div");
+        button.id = "gcd-button-control";
+        button.className = "gcd-gl-btn fa fa-search search-button";
+        search.insertBefore(button, search.firstChild);
+        last = search.lastChild;
+        last.style.display = "none";
+        button.addEventListener("click", function (e) {
+            if (last.style.display === "none") {
+                last.style.display = "block";
+            } else {
+                last.style.display = "none";
+            }
+        });
+
+        /* --- LEGENDA DAS CAMADAS (OVERLAYSTREE) --- */
+        var overlaysTree = [
+        {label: '<b>Pedal Iniciante 5 a 10km Todo Modal</b>', collapsed: true, selectAllCheckbox: true, children: [
+            {label: '<img src="legend/Rota1_44.png" /> Rota 1', layer: layer_Rota1_44},
+            {label: '<img src="legend/Rota2_43.png" /> Rota 2', layer: layer_Rota2_43},
+            {label: '<img src="legend/Rota3_42.png" /> Rota 3', layer: layer_Rota3_42},
+            {label: '<img src="legend/Rota4_41.png" /> Rota 4', layer: layer_Rota4_41},
+            {label: '<img src="legend/Rota5_40.png" /> Rota 5', layer: layer_Rota5_40},
+            {label: '<img src="legend/Rota6_39.png" /> Rota 6', layer: layer_Rota6_39},]},
+        {label: '<b>Pedal Intermediário Leve 15 a 30km</b>', collapsed: true, selectAllCheckbox: true, children: [
+            {label: '<img src="legend/Rota1MTBGRAVEL_38.png" /> Rota 1 MTB/GRAVEL', layer: layer_Rota1MTBGRAVEL_38},
+            {label: '<img src="legend/Rota2MTBGRAVELROAD_37.png" /> Rota 2 MTB/GRAVEL/ROAD', layer: layer_Rota2MTBGRAVELROAD_37},
+            {label: '<img src="legend/Rota3MTBGRAVEL_36.png" /> Rota 3 MTB/GRAVEL', layer: layer_Rota3MTBGRAVEL_36},
+            {label: '<img src="legend/Rota4MTBGRAVEL_35.png" /> Rota 4 MTB/GRAVEL', layer: layer_Rota4MTBGRAVEL_35},
+            {label: '<img src="legend/Rota5MTBGRAVEL_34.png" /> Rota 5 MTB/GRAVEL', layer: layer_Rota5MTBGRAVEL_34},
+            {label: '<img src="legend/Rota6MTBGRAVEL_33.png" /> Rota 6 MTB/GRAVEL', layer: layer_Rota6MTBGRAVEL_33},
+            {label: '<img src="legend/Rota7MTBGRAVEL_32.png" /> Rota 7 MTB/GRAVEL', layer: layer_Rota7MTBGRAVEL_32},]},
+        {label: '<b>Pedal Intermediário Moderado 30 a 50km</b>', collapsed: true, selectAllCheckbox: true, children: [
+            {label: '<img src="legend/Rota1MTBGRAVEL_31.png" /> Rota 1 MTB/GRAVEL', layer: layer_Rota1MTBGRAVEL_31},
+            {label: '<img src="legend/Rota2MTBGRAVEL_30.png" /> Rota 2 MTB/GRAVEL', layer: layer_Rota2MTBGRAVEL_30},
+            {label: '<img src="legend/Rota3MTBGRAVELROAD_29.png" /> Rota 3 MTB/GRAVEL/ROAD', layer: layer_Rota3MTBGRAVELROAD_29},
+            {label: '<img src="legend/Rota4MTBGRAVELROAD_28.png" /> Rota 4 MTB/GRAVEL/ROAD', layer: layer_Rota4MTBGRAVELROAD_28},
+            {label: '<img src="legend/Rota5MTBGRAVEL_27.png" /> Rota 5 MTB/GRAVEL', layer: layer_Rota5MTBGRAVEL_27},
+            {label: '<img src="legend/Rota6MTBGRAVELROAD_26.png" /> Rota 6 MTB/GRAVEL/ROAD', layer: layer_Rota6MTBGRAVELROAD_26},]},
+        {label: '<b>Pedal Avançado 50 a 80km</b>', collapsed: true, selectAllCheckbox: true, children: [
+            {label: '<img src="legend/Rota1MTBGRAVEL_25.png" /> Rota 1 MTB/GRAVEL', layer: layer_Rota1MTBGRAVEL_25},
+            {label: '<img src="legend/Rota2MTBGRAVELROAD_24.png" /> Rota 2 MTB/GRAVEL/ROAD', layer: layer_Rota2MTBGRAVELROAD_24},
+            {label: '<img src="legend/Rota3MTBGRAVELROAD_23.png" /> Rota 3 MTB/GRAVEL/ROAD', layer: layer_Rota3MTBGRAVELROAD_23},
+            {label: '<img src="legend/Rota4MTBGRAVEL_22.png" /> Rota 4 MTB/GRAVEL', layer: layer_Rota4MTBGRAVEL_22},
+            {label: '<img src="legend/Rota5MTBGRAVEL_21.png" /> Rota 5 MTB/GRAVEL', layer: layer_Rota5MTBGRAVEL_21},]},
+        {label: '<b>Pedal Expert +80km</b>', collapsed: true, selectAllCheckbox: true, children: [
+            {label: '<img src="legend/Rota1MTBGRAVEL_20.png" /> Rota 1 MTB/GRAVEL', layer: layer_Rota1MTBGRAVEL_20},
+            {label: '<img src="legend/Rota2MTBGRAVEL_19.png" /> Rota 2 MTB/GRAVEL', layer: layer_Rota2MTBGRAVEL_19},
+            {label: '<img src="legend/Rota3MTBGRAVEL_18.png" /> Rota 3 MTB/GRAVEL', layer: layer_Rota3MTBGRAVEL_18},
+            {label: '<img src="legend/Rota4MTBGRAVEL_17.png" /> Rota 4 MTB/GRAVEL', layer: layer_Rota4MTBGRAVEL_17},
+            {label: '<img src="legend/Rota5MTBGRAVEL_16.png" /> Rota 5 MTB/GRAVEL', layer: layer_Rota5MTBGRAVEL_16},]},
+        {label: '<b>Pedal ROAD (Speed)</b>', collapsed: true, selectAllCheckbox: true, children: [
+            {label: '<img src="legend/RedeViriaPavimentada_15.png" /> Rede Viária Pavimentada', layer: layer_RedeViriaPavimentada_15},
+            {label: '<i class="fas fa-stopwatch" style="color: #fb9808; margin-right: 5px; font-size: 13px;"></i> Velódromos', layer: layer_Veldromos_14},]},
+        {label: '<b>CICLOVIAGEM</b>', collapsed: true, selectAllCheckbox: true, children: [
+            {label: '<img src="legend/VoltaLagoaMirim_13.png" /> Volta Lagoa Mirim', layer: layer_VoltaLagoaMirim_13},
+            {label: '<img src="legend/VoltaLagunadosPatos_12.png" /> Volta Laguna dos Patos', layer: layer_VoltaLagunadosPatos_12},
+            {label: '<img src="legend/CassinoxBarraChuFaixalitornea_11.png" /> Cassino x Barra Chuí (Faixa litorânea)', layer: layer_CassinoxBarraChuFaixalitornea_11},]},
+            {label: '<i class="fas fa-fire" style="color: #fb9808; margin-right: 5px; font-size: 13px;"></i> Pistas BMX/ DIRTY/ PARK', layer: layer_PistasBMXDIRTYPARK_10},
+        {label: '<b>Ciclo Mobilidade</b>', collapsed: true, selectAllCheckbox: true, children: [
+            {label: '<img src="legend/CICLOFAIXAS_9.png" /> CICLOFAIXAS', layer: layer_CICLOFAIXAS_9},
+            {label: '<img src="legend/CICLOVIAS_8.png" /> CICLOVIAS', layer: layer_CICLOVIAS_8},
+            {label: '<img src="legend/COMPARTILHADO_7.png" /> COMPARTILHADO', layer: layer_COMPARTILHADO_7},]},
+        {label: '<b>POIS</b>', collapsed: true, selectAllCheckbox: true, children: [
+            {label: '<i class="fas fa-shield-alt" style="color: #c0392b; margin-right: 5px;"></i> Segurança/Emergência', layer: layer_SeguranaEmergncia_6},
+            {label: '<i class="fas fa-wrench" style="color: #34495e; margin-right: 5px;"></i> Lojas/Oficinas', layer: layer_LojasOficinas_5},
+            {label: '<i class="fas fa-camera" style="color: #2980b9; margin-right: 5px;"></i> Atrações Urbanas', layer: layer_AtraesUrbanas_4},
+            {label: '<i class="fas fa-camera" style="color: #27ae60; margin-right: 5px;"></i> Atrações Rurais', layer: layer_AtraesRurais_3},]},
+            {label: "PERFIL ALTIMÉTRICO", layer: layer_PERFILALTIMTRICO_2},
+        {label: '<b>MAPAS BASE</b>', collapsed: true, selectAllCheckbox: true, children: [
+            {label: "Google Satellite", layer: layer_GoogleSatellite_1},
+            {label: "Google Hybrid", layer: layer_GoogleHybrid_0},]},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            collapsed: true,
+        });
+        lay.addTo(map);
+
+        /* --- RECOLHIMENTO AUTOMÁTICO DO PAINEL DE CAMADAS NO MOBILE --- */
+        document.addEventListener('change', function(e) {
+            if (e.target.closest('.leaflet-control-layers')) {
+                setTimeout(function() {
+                    if (lay && typeof lay.collapse === 'function') {
+                        lay.collapse();
+                    }
+                }, 250);
+            }
+        });
+
+        setBounds();
+        L.ImageOverlay.include({
+            getBounds: function () {
+                return this._bounds;
+            }
+        });
+
+        /* --- CONTROLE DINÂMICO DA LEGENDA DE ALTIMETRIA --- */
+        map.on("layeradd", function(e){
+            if (e.layer === layer_PERFILALTIMTRICO_2) {
+                document.getElementById('altimetryLegend').style.display = 'block';
+            }
+        });
+        map.on("layerremove", function(e){
+            if (e.layer === layer_PERFILALTIMTRICO_2) {
+                document.getElementById('altimetryLegend').style.display = 'none';
+            }
+        });
+        </script>
+
+        <!-- Modal para Ampliar a Logo com Zoom por Toque -->
+        <div id="modalLogo" style="display:none; position:fixed; z-index:9999; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); align-items:center; justify-content:center; cursor:pointer; overflow:auto;">
+            <img id="imgModal" src="" style="max-width:90%; max-height:90%; border-radius:8px; box-shadow: 0 5px 25px rgba(0,0,0,0.8); transition: transform 0.3s ease; cursor: zoom-in;">
+        </div>
+
+        <script>
+            (function() {
+                var logo = document.querySelector('.floating-logo img') || document.querySelector('img[src*="geo_pedal_rg"]');
+                var modal = document.getElementById('modalLogo');
+                var modalImg = document.getElementById('imgModal');
+
+                if (logo && modal && modalImg) {
+                    logo.style.cursor = "zoom-in";
+                    var isZoomed = false;
+                    
+                    logo.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        isZoomed = false;
+                        modalImg.style.transform = "scale(1)";
+                        modalImg.style.cursor = "zoom-in";
+                        modal.style.display = "flex";
+                        modalImg.src = logo.src;
+
+                        var viewportMeta = document.querySelector('meta[name="viewport"]');
+                        if (viewportMeta) {
+                            viewportMeta.setAttribute('content', 'initial-scale=1,maximum-scale=5.0,user-scalable=yes,width=device-width');
+                        }
+                    });
+
+                    modalImg.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        if (!isZoomed) {
+                            modalImg.style.transform = "scale(2.5)";
+                            modalImg.style.cursor = "zoom-out";
+                            isZoomed = true;
+                        } else {
+                            modalImg.style.transform = "scale(1)";
+                            modalImg.style.cursor = "zoom-in";
+                            isZoomed = false;
+                        }
+                    });
+
+                    modal.addEventListener('click', function() {
+                        modal.style.display = "none";
+                        isZoomed = false;
+                        modalImg.style.transform = "scale(1)";
+
+                        var viewportMeta = document.querySelector('meta[name="viewport"]');
+                        if (viewportMeta) {
+                            viewportMeta.setAttribute('content', 'initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width');
+                        }
+                    });
+                }
+            })();
+        </script>
+
+        <!-- Ocultar caixa de créditos/atribuição do canto inferior direito -->
+        <style>
+            .leaflet-control-attribution {
+                display: none !important;
+            }
+        </style>
+
+        <!-- Script Definitivo com Retry para o Primeiro Clique -->
+        <script>
+            (function() {
+                var mapaExato = {
+                    "Molhes da Barra (Lado Oeste)": "images/molhes_da_barra_lado_oeste.jpg",
+                    "Molhes da Barra": "images/molhes_da_barra_lado_oeste.jpg",
+                    "Museu Sacro": "images/museu_sacro.jpg",
+                    "Museu Oceanográfico": "images/museu_oceanografico.jpg",
+                    "Ponte dos Franceses": "images/ponte_dos_franceses.png"
+                };
+
+                function tratarPopupComRetry(popupEl, popup, tentativa) {
+                    if (!popupEl) return;
+                    tentativa = tentativa || 0;
+
+                    var img = popupEl.querySelector('img');
+                    var celulas = popupEl.querySelectorAll('td');
+
+                    if ((!img || celulas.length === 0) && tentativa < 10) {
+                        setTimeout(function() {
+                            tratarPopupComRetry(popupEl, popup, tentativa + 1);
+                        }, 60);
+                        return;
+                    }
+
+                    if (!img) return;
+
+                    var caminhoDefinitivo = null;
+                    for (var i = 0; i < celulas.length; i++) {
+                        var textoCelula = celulas[i].textContent.trim();
+                        if (mapaExato[textoCelula]) {
+                            caminhoDefinitivo = mapaExato[textoCelula];
+                            break;
+                        }
+                    }
+
+                    if (!caminhoDefinitivo && celulas.length > 0) {
+                        var titulo = celulas[0].textContent.trim();
+                        if (titulo && typeof slugify === 'function') {
+                            caminhoDefinitivo = 'images/' + slugify(titulo) + '.jpg';
+                        }
+                    }
+
+                    var aplicarLayout = function() {
+                        img.style.display = 'block';
+                        img.style.width = '100%';
+                        img.style.maxWidth = '100%';
+                        img.style.height = '130px';
+                        img.style.objectFit = 'cover';
+                        img.style.borderRadius = '4px';
+                        if (popup && typeof popup.update === 'function') {
+                            popup.update();
+                        }
+                    };
+
+                    if (caminhoDefinitivo && img.getAttribute('src') !== caminhoDefinitivo) {
+                        img.onload = aplicarLayout;
+                        img.onerror = function() {
+                            if (typeof handleImageError === 'function') {
+                                var slug = caminhoDefinitivo.replace(/^images\//, '').replace(/\.(jpg|jpeg|png|webp)$/i, '');
+                                handleImageError(img, slug);
+                            }
+                            aplicarLayout();
+                        };
+                        img.src = caminhoDefinitivo;
+                    } else {
+                        aplicarLayout();
+                    }
+
+                    if (typeof ajustarPopupAposImagem === 'function' && popup) {
+                        ajustarPopupAposImagem(popup);
+                    }
+                }
+
+                if (typeof map !== 'undefined' && map.on) {
+                    map.on('popupopen', function(e) {
+                        tratarPopupComRetry(e.popup.getElement(), e.popup, 0);
+                    });
+                }
+
+                var observer = new MutationObserver(function(mutations) {
+                    mutations.forEach(function(mutation) {
+                        mutation.addedNodes.forEach(function(node) {
+                            if (node.nodeType === 1) {
+                                var popupEl = node.classList && node.classList.contains('leaflet-popup') ? node : (node.querySelector ? node.querySelector('.leaflet-popup') : null);
+                                if (popupEl) {
+                                    tratarPopupComRetry(popupEl, map._popup, 0);
+                                }
+                            }
+                        });
+                    });
+                });
+                observer.observe(document.body, { childList: true, subtree: true });
+            })();
+        </script>
+        <script>
+            (function() {
+                if (typeof map === 'undefined' || !map || !map.on) {
+                    return;
+                }
+                map.on('popupopen', function(e) {
+                    var src = e.popup._source;
+                    if (src && src._geopedalGmaps) {
+                        configurarBotaoGoogleMapsPedal(e.popup, 0);
+                    }
+                });
+            })();
+        </script>
+
+        <!-- Modal do Vídeo Tutorial (GEOPEDAL RG) -->
+        <div id="modalVideoTutorial" onclick="fecharVideoSeFora(event)" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); z-index:10000; align-items:center; justify-content:center; padding:12px; backdrop-filter: blur(3px);">
+            <div style="position:relative; width:100%; max-width:760px; background:#1a1a1a; border-radius:10px; overflow:hidden; box-shadow:0 8px 28px rgba(0,0,0,0.6);">
+                
+                <!-- Cabeçalho do Modal -->
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:#1b4d3e; color:#fff; font-family:'Open Sans', sans-serif; font-size:13px;">
+                    <span style="font-weight:bold;">🎥 Como usar o GEOPEDAL RG </span>
+                    <button onclick="fecharVideoTutorial()" style="background:#e53935; color:#fff; border:none; padding:5px 12px; border-radius:5px; font-weight:bold; font-size:12px; cursor:pointer;">Fechar ✕</button>
+                </div>
+
+                <!-- Container 16:9 Responsivo -->
+                <div style="position:relative; padding-bottom:56.25%; height:0; background:#000;">
+                    <div id="player-tutorial-yt" style="position:absolute; top:0; left:0; width:100%; height:100%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- API do YouTube -->
+        <script src="https://www.youtube.com/iframe_api"></script>
+
+        <script>
+            var playerTutorial = null;
+            var velocidadeTutorialAplicada = false;
+
+            // PODE COLAR O LINK COMPLETO OU APENAS O ID DO VÍDEO AQUI:
+            var LINK_OU_ID_VIDEO = 'https://youtu.be/B7hxmYi3_u8';
+
+            function extrairIdYouTube(urlOuId) {
+                var limpo = String(urlOuId).trim();
+                var match = limpo.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
+                return match ? match[1] : limpo;
+            }
+
+            function inicializarPlayerTutorial() {
+                if (playerTutorial && typeof playerTutorial.setPlaybackRate === 'function') {
+                    playerTutorial.setPlaybackRate(1.0);
+                    return;
+                }
+
+                var videoIdFinal = extrairIdYouTube(LINK_OU_ID_VIDEO);
+
+                if (typeof YT !== 'undefined' && YT.Player) {
+                    playerTutorial = new YT.Player('player-tutorial-yt', {
+                        videoId: videoIdFinal,
+                        width: '100%',
+                        height: '100%',
+                        playerVars: {
+                            'playsinline': 1,
+                            'rel': 0,
+                            'modestbranding': 1
+                        },
+                        events: {
+                            'onReady': function(event) {
+                                event.target.setPlaybackRate(1.0);
+                            },
+                            'onStateChange': function(event) {
+                                if (event.data === YT.PlayerState.PLAYING && !velocidadeTutorialAplicada) {
+                                    event.target.setPlaybackRate(1.0);
+                                    velocidadeTutorialAplicada = true;
+                                }
+                            },
+                            'onError': function(event) {
+                                alert('Erro do YouTube ao carregar vídeo (Código ' + event.data + '). Verifique o ID/Link do vídeo.');
+                            }
+                        }
+                    });
+                } else {
+                    setTimeout(inicializarPlayerTutorial, 250);
+                }
+            }
+
+            function abrirVideoTutorial() {
+                document.getElementById('modalVideoTutorial').style.display = 'flex';
+                inicializarPlayerTutorial();
+            }
+
+            function fecharVideoTutorial() {
+                document.getElementById('modalVideoTutorial').style.display = 'none';
+                if (playerTutorial && typeof playerTutorial.pauseVideo === 'function') {
+                    playerTutorial.pauseVideo();
+                }
+            }
+
+            function fecharVideoSeFora(event) {
+                if (event.target.id === 'modalVideoTutorial') {
+                    fecharVideoTutorial();
+                }
+            }
+        </script>
+
+        <!-- Registro do Service Worker para Uso Offline Básico -->
+        <script>
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function() {
+                    navigator.serviceWorker.register('./sw.js').catch(function(err) {
+                        console.warn('Service Worker não registado:', err);
+                    });
+                });
+            }
+        </script>
+    </body>
+</html>

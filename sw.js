@@ -1,11 +1,14 @@
-const CACHE_NAME = 'geopedal-rg-v1';
-
+const CACHE_NAME = 'geopedal-rg-v2';
+ 
 const URLS_PARA_CACHE = [
   './',
   './index.html',
+  './mapa.html',
+  './images/logo_capa.webp',
+  './images/mosaico_rio_grande.webp',
   './images/geo_pedal_rg.png',
   './data/PERFILALTIMTRICO_2.png',
-
+ 
   // CSS
   './css/leaflet.css',
   './css/L.Control.Layers.Tree.css',
@@ -13,7 +16,7 @@ const URLS_PARA_CACHE = [
   './css/qgis2web.css',
   './css/fontawesome-all.min.css',
   './css/leaflet.photon.css',
-
+ 
   // JS
   './js/qgis2web_expressions.js',
   './js/leaflet.js',
@@ -28,7 +31,7 @@ const URLS_PARA_CACHE = [
   './js/labelgun.min.js',
   './js/labels.js',
   './js/leaflet.photon.js',
-
+ 
   // Camadas em /data/
   './data/AtraesRurais_3.js',
   './data/AtraesUrbanas_4.js',
@@ -73,7 +76,7 @@ const URLS_PARA_CACHE = [
   './data/Rota2_43.js',
   './data/Rota1_44.js'
 ];
-
+ 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -87,7 +90,7 @@ self.addEventListener('install', (event) => {
     }).then(() => self.skipWaiting())
   );
 });
-
+ 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
@@ -97,14 +100,14 @@ self.addEventListener('activate', (event) => {
     ).then(() => self.clients.claim())
   );
 });
-
+ 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-
+ 
   const url = new URL(event.request.url);
   // Evita interferir em chamadas externas (Google Maps, YouTube, Nominatim)
   if (url.origin !== self.location.origin) return;
-
+ 
   event.respondWith(
     fetch(event.request)
       .then((response) => {
@@ -114,6 +117,18 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => {
+        const cached = await caches.match(event.request, { ignoreSearch: true });
+        if (cached) return cached;
+ 
+        // Se for navegação para página (ex.: ./ ou ./mapa.html), tenta fallback coerente
+        if (event.request.mode === 'navigate') {
+          if (url.pathname.endsWith('mapa.html')) {
+            return (await caches.match('./mapa.html')) || (await caches.match('./index.html'));
+          }
+          return await caches.match('./index.html');
+        }
+        return Response.error();
+      })
   );
 });
